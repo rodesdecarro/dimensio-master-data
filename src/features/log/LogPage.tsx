@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { AuditAction, AuditEntry, AuditTarget } from '../../domain/audit';
 import { useStore } from '../../state/store';
-import { ACTION_LABELS, EntryDetails, formatTime } from './LogEntries';
+import { formatTime } from '../../domain/format';
+import { ACTION_LABELS, EntryDetails } from './LogEntries';
 
 const TARGET_LABELS: Record<AuditTarget, string> = { record: 'Data', dimension: 'Configuration', data: 'All data', user: 'Users' };
 const PAGE = 100;

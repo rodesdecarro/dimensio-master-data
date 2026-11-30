@@ -1,10 +1,7 @@
 import type { AuditAction, AuditEntry } from '../../domain/audit';
+import { formatTime } from '../../domain/format';
 
 export const ACTION_LABELS: Record<AuditAction, string> = { create: 'Created', update: 'Updated', delete: 'Deleted', replace: 'Replaced all data' };
-
-export function formatTime(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
-}
 
 /** The details of one log entry: field changes (before → after) and notes. */
 export function EntryDetails({ entry }: { entry: AuditEntry }) {

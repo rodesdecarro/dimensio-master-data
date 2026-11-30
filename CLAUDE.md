@@ -21,14 +21,17 @@ src/domain/     pure logic, no React (keep it that way: a backend will reuse it)
   inheritance.ts  inherited attribute values and conflicts
   hierarchy.ts    trees built from List › Reference-to-self attributes
   template.ts, templateLang.ts   display templates (Excel-like formulas + [b]/[color] tags)
-  audit.ts        log entries; users.ts  roles and permissions; filter.ts  grid filters
-src/data/       repository.ts (the contract), localStorageRepository.ts, seed.ts (demo), testFixture.ts (unit tests)
+  audit.ts        log entries; users.ts  roles and permissions; filter.ts  grid filters; format.ts  timestamps
+src/data/       repository.ts (the contract), localStorageRepository.ts, seed.ts (demo), testFixture.ts (unit tests),
+                dataFile.ts (Export / Import JSON files)
 src/state/      store.tsx (useStore: data, lookup, user, can(), actions), session.ts (current user)
 src/features/   one folder per screen: config, maintenance, hierarchy, log, users
   config/AttributeEditor.tsx   the attribute card; its sections are in config/attribute/
   maintenance/RecordGrid.tsx   the grid; rows (search/filter/sort), cells and filters are in maintenance/grid/
+  maintenance/RecordForm.tsx   the record form; field inputs and the inheritance note are in maintenance/fields/
 src/test/       builders.ts: small builders for test scenarios (dimension, attributes, records)
-src/components/ shared UI (SearchSelect, UserMenu, RequirePermission, ConfigLink, ...)
+src/components/ shared UI: Header (top bar, tabs, ☰ menu, data actions), UserMenu, SearchSelect, RequirePermission, ...
+src/App.tsx     layout and routes only
 ```
 
 ## Rules that are easy to break

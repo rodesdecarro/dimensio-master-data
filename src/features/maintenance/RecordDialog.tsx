@@ -4,7 +4,8 @@ import { findRecordUsages } from '../../domain/integrity';
 import { renderRecord } from '../../domain/template';
 import { newId, type DataRecord, type Dimension, type Values } from '../../domain/types';
 import { useStore } from '../../state/store';
-import { formatTime, HistoryList } from '../log/LogEntries';
+import { formatTime } from '../../domain/format';
+import { HistoryList } from '../log/LogEntries';
 import { RecordForm } from './RecordForm';
 
 export type DialogState = { mode: 'new' } | { mode: 'view' | 'edit'; record: DataRecord } | null;
