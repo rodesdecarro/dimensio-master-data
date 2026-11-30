@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Rich } from '../domain/templateLang';
 import { RichText } from './RichText';
 
@@ -32,6 +32,7 @@ interface Props {
  * Used for reference fields and the hierarchy pickers.
  */
 export function SearchSelect({ id, options, value, onChange, disabled, invalid, placeholder, clearable, exclude, ...rest }: Props) {
+  const listId = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -67,6 +68,11 @@ export function SearchSelect({ id, options, value, onChange, disabled, invalid, 
       <input
         id={id}
         type="text"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-activedescendant={open && filtered[active] ? `${listId}-${active}` : undefined}
         aria-label={rest['aria-label']}
         disabled={disabled}
         aria-invalid={invalid || undefined}
@@ -101,6 +107,7 @@ export function SearchSelect({ id, options, value, onChange, disabled, invalid, 
           type="button"
           className="combo-clear"
           title="Clear"
+          aria-label="Clear"
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => {
             e.preventDefault(); // inside a <label>, don't let the click re-open the list
@@ -111,11 +118,18 @@ export function SearchSelect({ id, options, value, onChange, disabled, invalid, 
         </button>
       )}
       {open && (
-        <ul className="combo-list" ref={listRef} onClick={(e) => e.preventDefault() /* inside a <label>, don't re-open */}>
-          {filtered.length === 0 && <li className="muted">No matches</li>}
+        <ul id={listId} role="listbox" className="combo-list" ref={listRef} onClick={(e) => e.preventDefault() /* inside a <label>, don't re-open */}>
+          {filtered.length === 0 && (
+            <li role="presentation" className="muted">
+              No matches
+            </li>
+          )}
           {filtered.map((o, i) => (
             <li
               key={o.id}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={o.id === value}
               className={[o.id === value && 'selected', i === active && 'active'].filter(Boolean).join(' ') || undefined}
               style={o.depth ? { paddingLeft: `${0.6 + o.depth * 1.1}rem` } : undefined}
               onMouseEnter={() => setActive(i)}

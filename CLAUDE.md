@@ -8,7 +8,7 @@ A metadata-driven master data app. Admins define **dimensions** (e.g. Entity, Ac
 - `npm run lint` (oxlint, type-aware; ESLint's TypeScript plugin doesn't support TypeScript 7 yet), `npm run format` (Prettier, `.ts`/`.tsx` only; `styles.css` keeps its one-line rules). Why some lint rules are off is noted in `.oxlintrc.json`.
 - `npm test`: unit tests only (Vitest, `src/**/*.test.ts`).
 - `npm run dev` (http://localhost:5173), or `server.bat start|stop|restart|status` on Windows.
-- Unit tests cover `src/domain` and `src/data`, not the screens. For UI changes, also check the page in a browser (headless Chrome screenshots work on this machine). Don't claim a UI change works from tests alone.
+- `npm run e2e`: browser tests (Playwright, `e2e/*.e2e.ts`, ~5 s). They start their own dev server on port 5174 and use the installed Chrome; each test starts from the demo data with an empty localStorage. Run them after any UI change, and add or update a test for the behaviour you changed (helpers in `e2e/helpers.ts`: `signInAs`, `row`, `openRecord`, ...). They rely on demo data, so update them when the demo changes. Prefer roles and visible text over CSS classes in selectors.
 
 ## Where things are
 

@@ -67,7 +67,7 @@ export function Notices() {
       {list.map((n) => (
         <div key={n.id} className="notice error">
           <span className="notice-text">⚠ {n.message}</span>
-          <button type="button" className="icon" title="Dismiss" onClick={() => dismiss(n.id)}>
+          <button type="button" className="icon" title="Dismiss" aria-label="Dismiss" onClick={() => dismiss(n.id)}>
             ×
           </button>
         </div>
