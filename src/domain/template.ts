@@ -92,7 +92,10 @@ export function renderListItemRich(attr: Attribute, item: ListItem, lookup: Look
   const fields = listFields(attr);
   const template = attr.list?.displayTemplate?.trim();
   if (template) return renderTemplateRich(template, fields, item, lookup, depth);
-  const parts = fields.filter((f) => f.id !== attr.list?.sortBy).map((f) => formatValueRich(f, item[f.id], lookup, depth + 1)).filter((r) => plainText(r));
+  const parts = fields
+    .filter((f) => f.id !== attr.list?.sortBy)
+    .map((f) => formatValueRich(f, item[f.id], lookup, depth + 1))
+    .filter((r) => plainText(r));
   return parts.flatMap((r, i) => (i ? [{ text: ' · ' }, ...r] : r));
 }
 export function renderListItem(attr: Attribute, item: ListItem, lookup: Lookup, depth = 0): string {

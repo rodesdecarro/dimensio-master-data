@@ -21,7 +21,8 @@ export function validateRecord(dim: Dimension, values: Values, data: AppData, re
       const e = inheritance.resolve(attr, value, recordId);
       if (e.kind === 'inherited') continue;
       if (e.kind === 'conflict') {
-        if (attr.required) errors[attr.id] = `Parents disagree (${e.candidates.map((c) => describe(attr, c.value, data)).join(' vs ')}): set a value to resolve`;
+        if (attr.required)
+          errors[attr.id] = `Parents disagree (${e.candidates.map((c) => describe(attr, c.value, data)).join(' vs ')}): set a value to resolve`;
         continue;
       }
     }
@@ -104,7 +105,9 @@ export function validateList(attr: Attribute, value: Value | undefined, data: Ap
 
   const fields = listFields(attr);
   // reference fields pointing to the own dimension form a hierarchy; loops are errors unless the field allows them
-  const hierarchy = fields.filter((f) => f.dataType === 'reference' && dimensionId && f.reference?.targetDimensionId === dimensionId && !f.reference.allowCycles);
+  const hierarchy = fields.filter(
+    (f) => f.dataType === 'reference' && dimensionId && f.reference?.targetDimensionId === dimensionId && !f.reference.allowCycles,
+  );
 
   const rows = items.map((item, i) => {
     const errs: Record<string, string> = {};
@@ -112,7 +115,8 @@ export function validateList(attr: Attribute, value: Value | undefined, data: Ap
       const v = item[f.id];
       const e = validateValue(f, v, data);
       if (e) errs[f.id] = e;
-      else if (f.unique && !isEmpty(v) && items.some((o, j) => j !== i && o[f.id] === v)) errs[f.id] = `Must be unique in the list (${describe(f, v, data)} is used twice)`;
+      else if (f.unique && !isEmpty(v) && items.some((o, j) => j !== i && o[f.id] === v))
+        errs[f.id] = `Must be unique in the list (${describe(f, v, data)} is used twice)`;
       else if (recordId && v === recordId && hierarchy.includes(f)) errs[f.id] = "A record can't contain itself";
     }
     if (Object.keys(errs).length === 0 && fields.every((f) => isEmpty(item[f.id]))) errs._row = 'Empty row';
@@ -139,7 +143,13 @@ export function validateList(attr: Attribute, value: Value | undefined, data: Ap
  * to the record itself, unless the attribute allows circular references.
  */
 function selfReferenceLoop(attr: Attribute, value: Value | undefined, data: AppData, dimensionId: string, recordId?: string): string | null {
-  if (attr.dataType !== 'reference' || attr.reference?.targetDimensionId !== dimensionId || attr.reference.allowCycles || !recordId || typeof value !== 'string')
+  if (
+    attr.dataType !== 'reference' ||
+    attr.reference?.targetDimensionId !== dimensionId ||
+    attr.reference.allowCycles ||
+    !recordId ||
+    typeof value !== 'string'
+  )
     return null;
   if (value === recordId) return "A record can't refer to itself";
   const { record } = makeLookup(data);

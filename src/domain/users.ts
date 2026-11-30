@@ -20,8 +20,16 @@ export type Permission =
 
 export const ROLE_INFO: Record<Role, { label: string; description: string; permissions: Permission[] }> = {
   viewer: { label: 'Viewer', description: 'Read only: sees Maintenance and Hierarchy.', permissions: [] },
-  editor: { label: 'Editor', description: 'Also creates, edits and deletes records, and sees the Log. No Configuration.', permissions: ['editData', 'viewLog'] },
-  admin: { label: 'Admin', description: 'Everything, including Configuration, import / reset and Users.', permissions: ['editData', 'viewLog', 'configure', 'manageUsers'] },
+  editor: {
+    label: 'Editor',
+    description: 'Also creates, edits and deletes records, and sees the Log. No Configuration.',
+    permissions: ['editData', 'viewLog'],
+  },
+  admin: {
+    label: 'Admin',
+    description: 'Everything, including Configuration, import / reset and Users.',
+    permissions: ['editData', 'viewLog', 'configure', 'manageUsers'],
+  },
 };
 
 export function can(user: User | undefined, permission: Permission): boolean {
@@ -49,7 +57,8 @@ export function validateUserChange(users: User[], user: User, actingUserId: stri
   const others = users.filter((u) => u.id !== user.id);
   if (!deleting) {
     if (!user.name.trim()) errors.push('Name is required.');
-    else if (others.some((u) => u.name.trim().toLowerCase() === user.name.trim().toLowerCase())) errors.push(`Another user is already called "${user.name.trim()}".`);
+    else if (others.some((u) => u.name.trim().toLowerCase() === user.name.trim().toLowerCase()))
+      errors.push(`Another user is already called "${user.name.trim()}".`);
     if (!ROLES.includes(user.role)) errors.push('Choose a role.');
   }
   const remainsAdmin = !deleting && user.role === 'admin';

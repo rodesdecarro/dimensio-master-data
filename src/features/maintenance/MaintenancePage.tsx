@@ -27,7 +27,19 @@ export function MaintenancePage() {
           <RecordGrid key={current.id} dimension={current} />
         ) : (
           <p className="empty">
-            {dims.length ? 'Dimension not found.' : <>No dimensions defined.{can('configure') && <> <Link to="/config/new">Create one</Link>.</>}</>}
+            {dims.length ? (
+              'Dimension not found.'
+            ) : (
+              <>
+                No dimensions defined.
+                {can('configure') && (
+                  <>
+                    {' '}
+                    <Link to="/config/new">Create one</Link>.
+                  </>
+                )}
+              </>
+            )}
           </p>
         )}
       </main>

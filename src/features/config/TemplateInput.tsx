@@ -18,14 +18,23 @@ interface Props {
 /** Display template editor: text input, one-click fields and formatting, live checks and preview, syntax help. */
 export function TemplateInput({ label, value, onChange, attrs, placeholder, preview }: Props) {
   const [help, setHelp] = useState(false);
-  const { errors } = analyzeTemplate(value, attrs.map((a) => a.key));
+  const { errors } = analyzeTemplate(
+    value,
+    attrs.map((a) => a.key),
+  );
   const insert = (s: string) => onChange(value + s);
 
   return (
     <div className="template-input">
       <label className="mini grow">
         {label}
-        <input value={value} placeholder={placeholder} aria-invalid={errors.length > 0 || undefined} onChange={(e) => onChange(e.target.value)} spellCheck={false} />
+        <input
+          value={value}
+          placeholder={placeholder}
+          aria-invalid={errors.length > 0 || undefined}
+          onChange={(e) => onChange(e.target.value)}
+          spellCheck={false}
+        />
       </label>
       <div className="template-help">
         <span className="muted small">Insert:</span>
@@ -90,7 +99,11 @@ function SyntaxHelp() {
               <code>[color=red]…[/color]</code>
             </td>
             <td>
-              colour: {Object.keys(COLORS).filter((c) => c !== 'grey').join(', ')} or <code>#rrggbb</code>
+              colour:{' '}
+              {Object.keys(COLORS)
+                .filter((c) => c !== 'grey')
+                .join(', ')}{' '}
+              or <code>#rrggbb</code>
             </td>
           </tr>
           <tr>

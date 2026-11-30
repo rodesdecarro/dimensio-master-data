@@ -25,7 +25,13 @@ export function FieldInput({ attr, value, onChange, readOnly, invalid, id, recor
   switch (attr.dataType) {
     case 'string':
       return (
-        <input {...common} type="text" value={(value as string) ?? ''} maxLength={attr.constraints.maxLength} onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)} />
+        <input
+          {...common}
+          type="text"
+          value={(value as string) ?? ''}
+          maxLength={attr.constraints.maxLength}
+          onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
+        />
       );
     case 'integer':
     case 'decimal':
@@ -44,7 +50,14 @@ export function FieldInput({ attr, value, onChange, readOnly, invalid, id, recor
       return <input {...common} type="checkbox" className="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />;
     case 'date':
       return (
-        <input {...common} type="date" min={attr.constraints.minDate} max={attr.constraints.maxDate} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value || null)} />
+        <input
+          {...common}
+          type="date"
+          min={attr.constraints.minDate}
+          max={attr.constraints.maxDate}
+          value={(value as string) ?? ''}
+          onChange={(e) => onChange(e.target.value || null)}
+        />
       );
     case 'reference':
       return <ReferenceSelect {...common} attr={attr} value={(value as string | null) ?? null} onChange={onChange} invalid={invalid} exclude={exclude} />;

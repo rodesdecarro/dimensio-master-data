@@ -90,7 +90,9 @@ describe('describeDimensionChange', () => {
       ...entity,
       label: 'Legal entity',
       attributes: [
-        ...entity.attributes.filter((a) => a.key !== 'Short_Alias').map((a) => (a.key === 'Alias' ? { ...a, required: false, order: 1 } : a.key === 'ID' ? { ...a, order: 2 } : a)),
+        ...entity.attributes
+          .filter((a) => a.key !== 'Short_Alias')
+          .map((a) => (a.key === 'Alias' ? { ...a, required: false, order: 1 } : a.key === 'ID' ? { ...a, order: 2 } : a)),
         { ...entity.attributes[0], id: 'att_new', key: 'Country', label: 'Country', dataType: 'string' as const, isKey: false, order: 9 },
       ],
     };
@@ -115,7 +117,11 @@ describe('users and permissions (LocalStorageRepository)', () => {
   });
 
   it('starts with an admin (the default user), an editor and a viewer', async () => {
-    expect((await repo.loadUsers()).map((u) => [u.id, u.role])).toEqual([['default', 'admin'], ['demo_editor', 'editor'], ['demo_viewer', 'viewer']]);
+    expect((await repo.loadUsers()).map((u) => [u.id, u.role])).toEqual([
+      ['default', 'admin'],
+      ['demo_editor', 'editor'],
+      ['demo_viewer', 'viewer'],
+    ]);
   });
 
   it('a viewer changes nothing; an editor changes records but not configuration; an admin does everything', async () => {

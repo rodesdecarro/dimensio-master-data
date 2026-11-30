@@ -16,10 +16,7 @@ export function DimensionEditor({ original }: { original?: Dimension }) {
   const [draft, setDraft] = useState<Dimension>(() => (original ? structuredClone(original) : blankDimension()));
   const [issues, setIssues] = useState<Issues | null>(null);
 
-  const savedKeys = useMemo(
-    () => new Map(original?.attributes.flatMap((a) => [a, ...listFields(a)]).map((a) => [a.id, a.key]) ?? []),
-    [original],
-  );
+  const savedKeys = useMemo(() => new Map(original?.attributes.flatMap((a) => [a, ...listFields(a)]).map((a) => [a.id, a.key]) ?? []), [original]);
   const attrs = sortedAttributes(draft);
   const dirty = !original || !deepEqual(draft, original);
   const recordCount = store.lookup.recordsOf(draft.id).length;
@@ -68,7 +65,7 @@ export function DimensionEditor({ original }: { original?: Dimension }) {
     await store.saveDimensions([prepared]);
     setDraft(prepared);
     setIssues(null);
-    if (!original) navigate(`/config/${prepared.id}`, { replace: true });
+    if (!original) void navigate(`/config/${prepared.id}`, { replace: true });
   };
 
   const discard = () => {
@@ -86,7 +83,7 @@ export function DimensionEditor({ original }: { original?: Dimension }) {
     }
     if (!confirm(`Delete dimension "${original.label}"${recordCount ? ` and its ${recordCount} record(s)` : ''}? This cannot be undone.`)) return;
     await store.deleteDimension(original.id);
-    navigate('/config');
+    void navigate('/config');
   };
 
   // The actions stay in view while scrolling, but errors are listed at the top: bring them into view.
@@ -164,7 +161,10 @@ export function DimensionEditor({ original }: { original?: Dimension }) {
           </section>
 
           <h2>Display</h2>
-          <p className="muted small">How {draft.label || 'this dimension'}'s records are shown and ordered everywhere: in references from other dimensions, pickers, the hierarchy and record titles.</p>
+          <p className="muted small">
+            How {draft.label || 'this dimension'}'s records are shown and ordered everywhere: in references from other dimensions, pickers, the hierarchy and
+            record titles.
+          </p>
           <section className="card dim-display">
             <label className="mini">
               Order by

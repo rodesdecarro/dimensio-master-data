@@ -50,31 +50,39 @@ export function RecordForm({ dimension, initial, recordId, readOnly, onSave, act
   return (
     <form className="record-form" onSubmit={submit} noValidate>
       <div className="form-grid">
-      {sortedAttributes(dimension).map((attr) => {
-        const inherits = inheritance.attributes.includes(attr);
-        // what the parents provide, regardless of the value set here
-        const parents = inherits ? fromCandidates(inheritance.fromParents(attr.id, recordId)) : undefined;
-        const own = values[attr.id];
-        const shown = parents?.kind === 'inherited' && isEmpty(own) ? formatValue(attr, parents.value, lookup) : undefined;
-        return (
-          <div key={attr.id} className="field" data-width={attr.width}>
-            <label htmlFor={`f_${attr.id}`}>
-              {attr.label || attr.key || <em className="muted">unnamed</em>}
-              {(attr.required || attr.isKey) && !readOnly && <span className="req">*</span>}
-              {attr.isKey && <span className="tag">key</span>}
-              {inherits && (
-                <span className="tag inherits" title="Taken from the parents in the hierarchy when no value is set here">
-                  inherits
-                </span>
-              )}
-            </label>
-            <FieldInput attr={attr} value={own} onChange={(v) => set(attr.id, v)} readOnly={readOnly} invalid={!!errors[attr.id]} recordId={recordId} placeholder={shown} />
-            {parents && <InheritNote attr={attr} own={own} parents={parents} readOnly={readOnly} onSet={(v) => set(attr.id, v)} dimension={dimension} />}
-            {errors[attr.id] && <div className="error">{errors[attr.id]}</div>}
-          </div>
-        );
-      })}
-      {dimension.attributes.length === 0 && <p className="muted">No attributes defined.</p>}
+        {sortedAttributes(dimension).map((attr) => {
+          const inherits = inheritance.attributes.includes(attr);
+          // what the parents provide, regardless of the value set here
+          const parents = inherits ? fromCandidates(inheritance.fromParents(attr.id, recordId)) : undefined;
+          const own = values[attr.id];
+          const shown = parents?.kind === 'inherited' && isEmpty(own) ? formatValue(attr, parents.value, lookup) : undefined;
+          return (
+            <div key={attr.id} className="field" data-width={attr.width}>
+              <label htmlFor={`f_${attr.id}`}>
+                {attr.label || attr.key || <em className="muted">unnamed</em>}
+                {(attr.required || attr.isKey) && !readOnly && <span className="req">*</span>}
+                {attr.isKey && <span className="tag">key</span>}
+                {inherits && (
+                  <span className="tag inherits" title="Taken from the parents in the hierarchy when no value is set here">
+                    inherits
+                  </span>
+                )}
+              </label>
+              <FieldInput
+                attr={attr}
+                value={own}
+                onChange={(v) => set(attr.id, v)}
+                readOnly={readOnly}
+                invalid={!!errors[attr.id]}
+                recordId={recordId}
+                placeholder={shown}
+              />
+              {parents && <InheritNote attr={attr} own={own} parents={parents} readOnly={readOnly} onSet={(v) => set(attr.id, v)} dimension={dimension} />}
+              {errors[attr.id] && <div className="error">{errors[attr.id]}</div>}
+            </div>
+          );
+        })}
+        {dimension.attributes.length === 0 && <p className="muted">No attributes defined.</p>}
       </div>
       <div className="form-actions">
         {actions}
@@ -93,7 +101,21 @@ export function RecordForm({ dimension, initial, recordId, readOnly, onSave, act
  * Where an inheriting field's value comes from: inherited (and from which records), a conflict between parents
  * (with a button per candidate to settle it), or an override of what the parents provide (with a way back).
  */
-function InheritNote({ attr, own, parents, readOnly, onSet, dimension }: { attr: Attribute; own: Value | undefined; parents: Effective; readOnly?: boolean; onSet(v: Value): void; dimension: Dimension }) {
+function InheritNote({
+  attr,
+  own,
+  parents,
+  readOnly,
+  onSet,
+  dimension,
+}: {
+  attr: Attribute;
+  own: Value | undefined;
+  parents: Effective;
+  readOnly?: boolean;
+  onSet(v: Value): void;
+  dimension: Dimension;
+}) {
   const { lookup } = useStore();
   const fmt = (v: Value) => formatValue(attr, v, lookup);
   const names = (ids: string[]) => {

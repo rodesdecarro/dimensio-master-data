@@ -1,0 +1,5 @@
+dist
+node_modules
+package-lock.json
+# compact one-line rules are this file's style
+src/styles.css

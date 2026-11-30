@@ -1,7 +1,21 @@
 import { hierarchyId, hierarchyOptions } from '../../domain/hierarchy';
 import { canInherit, INHERITABLE } from '../../domain/inheritance';
 import { displayTemplateOf, renderListItemRich } from '../../domain/template';
-import { blankAttribute, inGrid, DATA_TYPES, FIELD_WIDTHS, type FieldWidth, listFields, listItems, type Attribute, type Constraints, type DataType, type Dimension, type ListConfig, type ReferenceConfig } from '../../domain/types';
+import {
+  blankAttribute,
+  inGrid,
+  DATA_TYPES,
+  FIELD_WIDTHS,
+  type FieldWidth,
+  listFields,
+  listItems,
+  type Attribute,
+  type Constraints,
+  type DataType,
+  type Dimension,
+  type ListConfig,
+  type ReferenceConfig,
+} from '../../domain/types';
 import { useStore } from '../../state/store';
 import { TemplateInput } from './TemplateInput';
 
@@ -79,7 +93,13 @@ export function AttributeEditor({ attr, index, total, savedKey, draft, savedKeys
   // hierarchies of this dimension the value can be inherited through (a List › Reference back to it)
   const hierarchies = nested ? [] : hierarchyOptions(draft);
   const inheritValue = attr.inherit ? `${attr.inherit.listId}.${attr.inherit.fieldId}` : '';
-  const sampleItem = attr.dataType === 'list' ? lookup.recordsOf(draft.id).map((r) => listItems(r.values[attr.id])[0]).find(Boolean) : undefined;
+  const sampleItem =
+    attr.dataType === 'list'
+      ? lookup
+          .recordsOf(draft.id)
+          .map((r) => listItems(r.values[attr.id])[0])
+          .find(Boolean)
+      : undefined;
 
   return (
     <div className={nested ? 'attr-card nested' : 'attr-card'}>
@@ -114,7 +134,12 @@ export function AttributeEditor({ attr, index, total, savedKey, draft, savedKeys
         <div className="flags">
           {!nested && (
             <label>
-              <input type="checkbox" checked={attr.isKey} disabled={noKey(attr.dataType)} onChange={(e) => set({ isKey: e.target.checked, ...(e.target.checked ? { required: true, unique: true, inherit: undefined } : {}) })} />
+              <input
+                type="checkbox"
+                checked={attr.isKey}
+                disabled={noKey(attr.dataType)}
+                onChange={(e) => set({ isKey: e.target.checked, ...(e.target.checked ? { required: true, unique: true, inherit: undefined } : {}) })}
+              />
               Key
             </label>
           )}
@@ -123,7 +148,12 @@ export function AttributeEditor({ attr, index, total, savedKey, draft, savedKeys
             Required
           </label>
           <label title={nested ? 'No two items of the same list may have the same value' : undefined}>
-            <input type="checkbox" checked={attr.unique || attr.isKey} disabled={attr.isKey || noKey(attr.dataType)} onChange={(e) => set({ unique: e.target.checked, ...(e.target.checked ? { inherit: undefined } : {}) })} />
+            <input
+              type="checkbox"
+              checked={attr.unique || attr.isKey}
+              disabled={attr.isKey || noKey(attr.dataType)}
+              onChange={(e) => set({ unique: e.target.checked, ...(e.target.checked ? { inherit: undefined } : {}) })}
+            />
             {nested ? 'Unique in list' : 'Unique'}
           </label>
         </div>
@@ -155,7 +185,9 @@ export function AttributeEditor({ attr, index, total, savedKey, draft, savedKeys
           <>
             <NumField label="Min" value={attr.constraints.min} onChange={(v) => setC({ min: v })} />
             <NumField label="Max" value={attr.constraints.max} onChange={(v) => setC({ max: v })} />
-            {attr.dataType === 'decimal' && <NumField label="Decimal places" value={attr.constraints.decimals} onChange={(v) => setC({ decimals: v })} step={1} />}
+            {attr.dataType === 'decimal' && (
+              <NumField label="Decimal places" value={attr.constraints.decimals} onChange={(v) => setC({ decimals: v })} step={1} />
+            )}
           </>
         )}
         {attr.dataType === 'date' && (
@@ -176,10 +208,7 @@ export function AttributeEditor({ attr, index, total, savedKey, draft, savedKeys
           <>
             <label className="mini">
               Points to
-              <select
-                value={attr.reference.targetDimensionId}
-                onChange={(e) => setRef({ targetDimensionId: e.target.value })}
-              >
+              <select value={attr.reference.targetDimensionId} onChange={(e) => setRef({ targetDimensionId: e.target.value })}>
                 <option value="">— choose dimension —</option>
                 {targets.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -198,11 +227,7 @@ export function AttributeEditor({ attr, index, total, savedKey, draft, savedKeys
                 className="check allow-cycles"
                 title="Off: a record can't refer to itself, directly or through other records (a tree). On: loops are valid data, e.g. a directed graph."
               >
-                <input
-                  type="checkbox"
-                  checked={!!attr.reference.allowCycles}
-                  onChange={(e) => setRef({ allowCycles: e.target.checked || undefined })}
-                />
+                <input type="checkbox" checked={!!attr.reference.allowCycles} onChange={(e) => setRef({ allowCycles: e.target.checked || undefined })} />
                 Allow circular references
               </label>
             )}
@@ -307,8 +332,13 @@ export function AttributeEditor({ attr, index, total, savedKey, draft, savedKeys
       {/* How the attribute is shown — no effect on the data or its validation. */}
       {!nested && (
         <div className="attr-display">
-          <span className="section-tag" title="Presentation only: these settings don't change the data or how it is validated.">Display</span>
-          <label className="inline" title="Share of the row this field takes in the record form. Fields sit side by side while they fit; on narrow screens they widen automatically.">
+          <span className="section-tag" title="Presentation only: these settings don't change the data or how it is validated.">
+            Display
+          </span>
+          <label
+            className="inline"
+            title="Share of the row this field takes in the record form. Fields sit side by side while they fit; on narrow screens they widen automatically."
+          >
             Form width
             <select value={attr.width ?? ''} onChange={(e) => set({ width: (e.target.value || undefined) as FieldWidth | undefined })}>
               <option value="">Full</option>

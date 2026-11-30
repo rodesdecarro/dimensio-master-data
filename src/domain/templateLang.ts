@@ -315,10 +315,7 @@ export function evaluate(ast: Ast, field: FieldResolver): XValue {
 type Tag = 'b' | 'i' | 'u' | 'color';
 type Formula = { src: string; offset: number; ast?: Ast; error?: string };
 export type TemplateNode =
-  | { t: 'text'; v: string }
-  | ({ t: 'expr' } & Formula)
-  | { t: 'open'; tag: Tag; color?: string | Formula; raw: string }
-  | { t: 'close'; tag: Tag };
+  { t: 'text'; v: string } | ({ t: 'expr' } & Formula) | { t: 'open'; tag: Tag; color?: string | Formula; raw: string } | { t: 'close'; tag: Tag };
 
 function compileFormula(src: string, offset: number): Formula {
   try {
@@ -497,7 +494,12 @@ export function analyzeTemplate(template: string, fieldKeys: string[]): { errors
     if (n.t === 'expr') check(n);
     else if (n.t === 'open') {
       open.push(n.tag);
-      if (typeof n.color === 'string' && !toColor(n.color)) errors.push(`${n.raw}: unknown colour (use ${Object.keys(COLORS).filter((c) => c !== 'grey').join(', ')} or #rrggbb)`);
+      if (typeof n.color === 'string' && !toColor(n.color))
+        errors.push(
+          `${n.raw}: unknown colour (use ${Object.keys(COLORS)
+            .filter((c) => c !== 'grey')
+            .join(', ')} or #rrggbb)`,
+        );
       else if (n.color && typeof n.color !== 'string') check(n.color);
     } else if (n.t === 'close') {
       const at = open.lastIndexOf(n.tag);

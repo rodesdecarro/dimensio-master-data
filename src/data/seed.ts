@@ -29,7 +29,8 @@ const attr = (id: string, key: string, label: string, dataType: Attribute['dataT
 /** the "Code" attribute that identifies a record (business key) */
 const codeAttr = (id: string, order: number, maxLength: number, pattern: string): Attribute =>
   attr(id, 'Code', 'Code', 'string', order, { isKey: true, constraints: { maxLength, pattern }, width: '1/4' });
-const nameAttr = (id: string, order: number): Attribute => attr(id, 'Name', 'Name', 'string', order, { required: true, constraints: { maxLength: 100 }, width: '1/2' });
+const nameAttr = (id: string, order: number): Attribute =>
+  attr(id, 'Name', 'Name', 'string', order, { required: true, constraints: { maxLength: 100 }, width: '1/2' });
 const ref = (id: string, key: string, label: string, target: string, order: number, extra: Partial<Attribute> = {}): Attribute =>
   attr(id, key, label, 'reference', order, { reference: { targetDimensionId: target }, width: '1/3', ...extra });
 
@@ -37,24 +38,61 @@ const ref = (id: string, key: string, label: string, target: string, order: numb
 
 // code, name, symbol, decimals
 const CURRENCIES: [string, string, string, number][] = [
-  ['USD', 'US dollar', '$', 2], ['EUR', 'Euro', '€', 2], ['GBP', 'Pound sterling', '£', 2], ['CHF', 'Swiss franc', 'CHF', 2],
-  ['CAD', 'Canadian dollar', 'C$', 2], ['MXN', 'Mexican peso', 'MX$', 2], ['BRL', 'Brazilian real', 'R$', 2], ['PLN', 'Polish złoty', 'zł', 2],
-  ['CNY', 'Chinese yuan', '¥', 2], ['AUD', 'Australian dollar', 'A$', 2], ['JPY', 'Japanese yen', '¥', 0],
+  ['USD', 'US dollar', '$', 2],
+  ['EUR', 'Euro', '€', 2],
+  ['GBP', 'Pound sterling', '£', 2],
+  ['CHF', 'Swiss franc', 'CHF', 2],
+  ['CAD', 'Canadian dollar', 'C$', 2],
+  ['MXN', 'Mexican peso', 'MX$', 2],
+  ['BRL', 'Brazilian real', 'R$', 2],
+  ['PLN', 'Polish złoty', 'zł', 2],
+  ['CNY', 'Chinese yuan', '¥', 2],
+  ['AUD', 'Australian dollar', 'A$', 2],
+  ['JPY', 'Japanese yen', '¥', 0],
 ];
-const REGIONS: [string, string][] = [['NA', 'North America'], ['LATAM', 'Latin America'], ['EUR', 'Europe'], ['APAC', 'Asia Pacific']];
+const REGIONS: [string, string][] = [
+  ['NA', 'North America'],
+  ['LATAM', 'Latin America'],
+  ['EUR', 'Europe'],
+  ['APAC', 'Asia Pacific'],
+];
 // ISO code, name, region, local currency
 const COUNTRIES: [string, string, string, string][] = [
-  ['US', 'United States', 'NA', 'USD'], ['CA', 'Canada', 'NA', 'CAD'], ['MX', 'Mexico', 'LATAM', 'MXN'], ['BR', 'Brazil', 'LATAM', 'BRL'],
-  ['GB', 'United Kingdom', 'EUR', 'GBP'], ['FR', 'France', 'EUR', 'EUR'], ['DE', 'Germany', 'EUR', 'EUR'], ['IT', 'Italy', 'EUR', 'EUR'],
-  ['PL', 'Poland', 'EUR', 'PLN'], ['CH', 'Switzerland', 'EUR', 'CHF'], ['CN', 'China', 'APAC', 'CNY'], ['AU', 'Australia', 'APAC', 'AUD'],
+  ['US', 'United States', 'NA', 'USD'],
+  ['CA', 'Canada', 'NA', 'CAD'],
+  ['MX', 'Mexico', 'LATAM', 'MXN'],
+  ['BR', 'Brazil', 'LATAM', 'BRL'],
+  ['GB', 'United Kingdom', 'EUR', 'GBP'],
+  ['FR', 'France', 'EUR', 'EUR'],
+  ['DE', 'Germany', 'EUR', 'EUR'],
+  ['IT', 'Italy', 'EUR', 'EUR'],
+  ['PL', 'Poland', 'EUR', 'PLN'],
+  ['CH', 'Switzerland', 'EUR', 'CHF'],
+  ['CN', 'China', 'APAC', 'CNY'],
+  ['AU', 'Australia', 'APAC', 'AUD'],
 ];
-const SEGMENTS: [string, string][] = [['FOOD', 'Food'], ['PET', 'Pet'], ['SNACK', 'Snacking'], ['CORP', 'Corporate']];
+const SEGMENTS: [string, string][] = [
+  ['FOOD', 'Food'],
+  ['PET', 'Pet'],
+  ['SNACK', 'Snacking'],
+  ['CORP', 'Corporate'],
+];
 // code, name, data input (only profit centers take data; everything else is a total)
 const ENTITY_TYPES: [string, string, boolean][] = [
-  ['TOTAL', 'Total company', false], ['GBU', 'Global business unit', false], ['BU', 'Business unit', false], ['CTRY', 'Country total', false],
-  ['CSEG', 'Country segment', false], ['CC', 'Company code', false], ['PC', 'Profit center', true],
+  ['TOTAL', 'Total company', false],
+  ['GBU', 'Global business unit', false],
+  ['BU', 'Business unit', false],
+  ['CTRY', 'Country total', false],
+  ['CSEG', 'Country segment', false],
+  ['CC', 'Company code', false],
+  ['PC', 'Profit center', true],
 ];
-const ENTITY_CLASSES: [string, string][] = [['MKT', 'Market'], ['FAC', 'Factory'], ['VET', 'Vet'], ['CORP', 'Corporate']];
+const ENTITY_CLASSES: [string, string][] = [
+  ['MKT', 'Market'],
+  ['FAC', 'Factory'],
+  ['VET', 'Vet'],
+  ['CORP', 'Corporate'],
+];
 
 const countryOf = (iso: string) => COUNTRIES.find((c) => c[0] === iso)!;
 const segmentName = (code: string) => SEGMENTS.find((s) => s[0] === code)![1];
@@ -107,7 +145,13 @@ const pcId = (p: ProfitCenter) => `PC_${p.country}_${p.segment}_${p.suffix ?? p.
 
 // company codes (legal entities); their profit centers make up Total Company (Legal). `currency` overrides the local one.
 const COMPANY_CODES: { code: string; country: string; name: string; legal: string; pcs: string[]; currency?: string }[] = [
-  { code: 'US01', country: 'US', name: 'Altora USA', legal: 'Altora USA Inc.', pcs: ['PC_US_FOOD_MKT', 'PC_US_FOOD_FAC', 'PC_US_PET_MKT', 'PC_US_PET_FAC', 'PC_US_SNACK_MKT', 'PC_US_SNACK_FAC', 'PC_US_CORP_HQ'] },
+  {
+    code: 'US01',
+    country: 'US',
+    name: 'Altora USA',
+    legal: 'Altora USA Inc.',
+    pcs: ['PC_US_FOOD_MKT', 'PC_US_FOOD_FAC', 'PC_US_PET_MKT', 'PC_US_PET_FAC', 'PC_US_SNACK_MKT', 'PC_US_SNACK_FAC', 'PC_US_CORP_HQ'],
+  },
   { code: 'US02', country: 'US', name: 'Altora Veterinary Services', legal: 'Altora Veterinary Services LLC', pcs: ['PC_US_PET_VET'] },
   { code: 'CA01', country: 'CA', name: 'Altora Canada', legal: 'Altora Canada Ltd.', pcs: ['PC_CA_PET_MKT'] },
   { code: 'MX01', country: 'MX', name: 'Altora México', legal: 'Altora México S.A. de C.V.', pcs: ['PC_MX_FOOD_MKT', 'PC_MX_FOOD_FAC'] },
@@ -129,7 +173,7 @@ const GROUP_CURRENCY = 'USD'; // set on the three Total Company roots; everythin
 /** a country's currency when it differs from what the entity inherits from the group (US entities just inherit USD) */
 const localCurrency = (iso: string) => (countryOf(iso)[3] === GROUP_CURRENCY ? undefined : countryOf(iso)[3]);
 const eid = (id: string) => `rec_ent_${id}`;
-const unique = <T,>(xs: T[]) => [...new Set(xs)];
+const unique = <T>(xs: T[]) => [...new Set(xs)];
 
 interface EntityValues {
   segment?: string;
@@ -166,7 +210,9 @@ const entityRecords: DataRecord[] = [
   entity('TOT_SEG', 'Total Company (Segment)', 'TOTAL', { currency: GROUP_CURRENCY, children: SEGMENTS.map(([s]) => `GBU_${s}`) }),
   ...SEGMENTS.flatMap(([seg, segName]) => [
     entity(`GBU_${seg}`, `Global ${segName}`, 'GBU', { segment: seg, children: segmentCountries(seg).map((c) => `BU_${seg}_${c}`) }),
-    ...segmentCountries(seg).map((c) => entity(`BU_${seg}_${c}`, `${segName} ${countryOf(c)[1]}`, 'BU', { segment: seg, country: c, currency: localCurrency(c), children: pcsOf(seg, c) })),
+    ...segmentCountries(seg).map((c) =>
+      entity(`BU_${seg}_${c}`, `${segName} ${countryOf(c)[1]}`, 'BU', { segment: seg, country: c, currency: localCurrency(c), children: pcsOf(seg, c) }),
+    ),
   ]),
   // Total Company (Geo) → country total → country segment → profit centers
   entity('TOT_GEO', 'Total Company (Geo)', 'TOTAL', { currency: GROUP_CURRENCY, children: usedCountries.map((c) => `CT_${c}`) }),
@@ -176,7 +222,14 @@ const entityRecords: DataRecord[] = [
   ]),
   // Total Company (Legal) → company code → profit centers
   entity('TOT_LEG', 'Total Company (Legal)', 'TOTAL', { currency: GROUP_CURRENCY, children: COMPANY_CODES.map((cc) => `CC_${cc.code}`) }),
-  ...COMPANY_CODES.map((cc) => entity(`CC_${cc.code}`, `${cc.code} ${cc.name}`, 'CC', { country: cc.country, legal: cc.legal, currency: cc.currency ?? localCurrency(cc.country), children: cc.pcs })),
+  ...COMPANY_CODES.map((cc) =>
+    entity(`CC_${cc.code}`, `${cc.code} ${cc.name}`, 'CC', {
+      country: cc.country,
+      legal: cc.legal,
+      currency: cc.currency ?? localCurrency(cc.country),
+      children: cc.pcs,
+    }),
+  ),
   // the shared leaves
   ...PCS.map((p) => entity(pcId(p), p.name, 'PC', { segment: p.segment, cls: p.cls, inactive: p.inactive, currency: p.currency })),
 ];
@@ -209,7 +262,11 @@ export const seedData: AppData = {
             sortBy: 'att_ent_ch_order',
             displayTemplate: '{Child_Entity}',
             fields: [
-              attr('att_ent_ch_entity', 'Child_Entity', 'Entity', 'reference', 1, { required: true, unique: true, reference: { targetDimensionId: 'dim_entity' } }),
+              attr('att_ent_ch_entity', 'Child_Entity', 'Entity', 'reference', 1, {
+                required: true,
+                unique: true,
+                reference: { targetDimensionId: 'dim_entity' },
+              }),
               attr('att_ent_ch_order', 'Order', 'Order', 'integer', 2, { required: true, unique: true, constraints: { min: 1 } }),
             ],
           },
@@ -302,7 +359,10 @@ export const seedData: AppData = {
         attribute({ id: 'att_ws_step', key: 'Step', dataType: 'integer', required: true, constraints: { min: 1 }, order: 3 }),
         attribute({ id: 'att_ws_final', key: 'Final', dataType: 'boolean', order: 4 }),
         attribute({
-          id: 'att_ws_trans', key: 'Transitions', dataType: 'list', order: 5,
+          id: 'att_ws_trans',
+          key: 'Transitions',
+          dataType: 'list',
+          order: 5,
           list: {
             sortBy: 'att_ws_tr_order',
             displayTemplate: '[i]{Action}[/i] → {To_Status}',
@@ -310,7 +370,13 @@ export const seedData: AppData = {
               attribute({ id: 'att_ws_tr_order', key: 'Order', dataType: 'integer', required: true, unique: true, constraints: { min: 1 }, order: 1 }),
               attribute({ id: 'att_ws_tr_action', key: 'Action', dataType: 'string', required: true, unique: true, constraints: { maxLength: 40 }, order: 2 }),
               attribute({
-                id: 'att_ws_tr_to', key: 'To_Status', label: 'To status', dataType: 'reference', required: true, unique: true, order: 3,
+                id: 'att_ws_tr_to',
+                key: 'To_Status',
+                label: 'To status',
+                dataType: 'reference',
+                required: true,
+                unique: true,
+                order: 3,
                 reference: { targetDimensionId: 'dim_status', allowCycles: true }, // a graph: going back is fine
               }),
             ],
@@ -329,7 +395,10 @@ export const seedData: AppData = {
         attribute({ id: 'att_a_code', key: 'Code', dataType: 'string', isKey: true, constraints: { maxLength: 20 }, order: 1, width: '1/2' }),
         attribute({ id: 'att_a_name', key: 'Name', dataType: 'string', required: true, constraints: { maxLength: 100 }, order: 2, width: '1/2' }),
         attribute({
-          id: 'att_a_children', key: 'Children', dataType: 'list', order: 3,
+          id: 'att_a_children',
+          key: 'Children',
+          dataType: 'list',
+          order: 3,
           list: {
             sortBy: 'att_a_ch_order',
             // (+) / (-) / (x0.7) in green or red, then the account with its own template
@@ -337,7 +406,13 @@ export const seedData: AppData = {
               '[color={IF(Multiplier < 0, "red", "green")}]{IF(Multiplier = 1, "(+)", IF(Multiplier = -1, "(-)", "(x" & Multiplier & ")"))}[/color] {Child_Account}',
             fields: [
               attribute({
-                id: 'att_a_ch_account', key: 'Child_Account', label: 'Account', dataType: 'reference', required: true, unique: true, order: 1,
+                id: 'att_a_ch_account',
+                key: 'Child_Account',
+                label: 'Account',
+                dataType: 'reference',
+                required: true,
+                unique: true,
+                order: 1,
                 reference: { targetDimensionId: 'dim_account' },
               }),
               attribute({ id: 'att_a_ch_order', key: 'Order', dataType: 'integer', required: true, unique: true, constraints: { min: 1 }, order: 2 }),
@@ -349,13 +424,22 @@ export const seedData: AppData = {
     },
   ],
   records: [
-    ...CURRENCIES.map(([code, name, symbol, dec]) => rec(`rec_cur_${code}`, 'dim_currency', { att_cur_code: code, att_cur_name: name, att_cur_symbol: symbol, att_cur_dec: dec })),
+    ...CURRENCIES.map(([code, name, symbol, dec]) =>
+      rec(`rec_cur_${code}`, 'dim_currency', { att_cur_code: code, att_cur_name: name, att_cur_symbol: symbol, att_cur_dec: dec }),
+    ),
     ...REGIONS.map(([code, name]) => rec(`rec_reg_${code}`, 'dim_region', { att_reg_code: code, att_reg_name: name })),
     ...COUNTRIES.map(([code, name, region, cur]) =>
-      rec(`rec_cty_${code}`, 'dim_country', { att_cty_code: code, att_cty_name: name, att_cty_region: `rec_reg_${region}`, att_cty_currency: `rec_cur_${cur}` }),
+      rec(`rec_cty_${code}`, 'dim_country', {
+        att_cty_code: code,
+        att_cty_name: name,
+        att_cty_region: `rec_reg_${region}`,
+        att_cty_currency: `rec_cur_${cur}`,
+      }),
     ),
     ...SEGMENTS.map(([code, name], i) => rec(`rec_seg_${code}`, 'dim_segment', { att_seg_code: code, att_seg_name: name, att_seg_order: i + 1 })),
-    ...ENTITY_TYPES.map(([code, name, input], i) => rec(`rec_et_${code}`, 'dim_entity_type', { att_et_code: code, att_et_name: name, att_et_order: i + 1, att_et_input: input })),
+    ...ENTITY_TYPES.map(([code, name, input], i) =>
+      rec(`rec_et_${code}`, 'dim_entity_type', { att_et_code: code, att_et_name: name, att_et_order: i + 1, att_et_input: input }),
+    ),
     ...ENTITY_CLASSES.map(([code, name]) => rec(`rec_ecl_${code}`, 'dim_entity_class', { att_ecl_code: code, att_ecl_name: name })),
     ...entityRecords,
     // Accounts (a calculated hierarchy with multipliers) and a workflow (a graph where loops are allowed)
@@ -363,18 +447,21 @@ export const seedData: AppData = {
     rec('rec_a_2', 'dim_account', { att_a_code: '5000', att_a_name: 'Cost of goods sold' }),
     rec('rec_a_4', 'dim_account', { att_a_code: '7100', att_a_name: 'Income from associates' }),
     rec('rec_a_9', 'dim_account', {
-      att_a_code: 'NI', att_a_name: 'Net income',
+      att_a_code: 'NI',
+      att_a_name: 'Net income',
       att_a_children: [{ att_a_ch_account: 'rec_a_5', att_a_ch_order: 1, att_a_ch_mult: 1 }],
     }),
     rec('rec_a_5', 'dim_account', {
-      att_a_code: 'EBIT', att_a_name: 'Operating result',
+      att_a_code: 'EBIT',
+      att_a_name: 'Operating result',
       att_a_children: [
         { att_a_ch_account: 'rec_a_3', att_a_ch_order: 1, att_a_ch_mult: 1 },
         { att_a_ch_account: 'rec_a_6', att_a_ch_order: 2, att_a_ch_mult: -1 },
       ],
     }),
     rec('rec_a_6', 'dim_account', {
-      att_a_code: '6000', att_a_name: 'Operating expenses',
+      att_a_code: '6000',
+      att_a_name: 'Operating expenses',
       att_a_children: [
         { att_a_ch_account: 'rec_a_7', att_a_ch_order: 1, att_a_ch_mult: 1 },
         { att_a_ch_account: 'rec_a_8', att_a_ch_order: 2, att_a_ch_mult: 1 },
@@ -382,21 +469,30 @@ export const seedData: AppData = {
     }),
     // Workflow: Draft → Submitted → In review → Approved → Paid, with ways back to Draft (loops are allowed here)
     rec('rec_ws_1', 'dim_status', {
-      att_ws_code: 'DRAFT', att_ws_name: 'Draft', att_ws_step: 1, att_ws_final: false,
+      att_ws_code: 'DRAFT',
+      att_ws_name: 'Draft',
+      att_ws_step: 1,
+      att_ws_final: false,
       att_ws_trans: [
         { att_ws_tr_order: 1, att_ws_tr_action: 'Submit', att_ws_tr_to: 'rec_ws_2' },
         { att_ws_tr_order: 2, att_ws_tr_action: 'Cancel', att_ws_tr_to: 'rec_ws_7' },
       ],
     }),
     rec('rec_ws_2', 'dim_status', {
-      att_ws_code: 'SUBMITTED', att_ws_name: 'Submitted', att_ws_step: 2, att_ws_final: false,
+      att_ws_code: 'SUBMITTED',
+      att_ws_name: 'Submitted',
+      att_ws_step: 2,
+      att_ws_final: false,
       att_ws_trans: [
         { att_ws_tr_order: 1, att_ws_tr_action: 'Start review', att_ws_tr_to: 'rec_ws_3' },
         { att_ws_tr_order: 2, att_ws_tr_action: 'Withdraw', att_ws_tr_to: 'rec_ws_1' },
       ],
     }),
     rec('rec_ws_3', 'dim_status', {
-      att_ws_code: 'IN_REVIEW', att_ws_name: 'In review', att_ws_step: 3, att_ws_final: false,
+      att_ws_code: 'IN_REVIEW',
+      att_ws_name: 'In review',
+      att_ws_step: 3,
+      att_ws_final: false,
       att_ws_trans: [
         { att_ws_tr_order: 1, att_ws_tr_action: 'Approve', att_ws_tr_to: 'rec_ws_4' },
         { att_ws_tr_order: 2, att_ws_tr_action: 'Reject', att_ws_tr_to: 'rec_ws_5' },
@@ -404,11 +500,17 @@ export const seedData: AppData = {
       ],
     }),
     rec('rec_ws_4', 'dim_status', {
-      att_ws_code: 'APPROVED', att_ws_name: 'Approved', att_ws_step: 4, att_ws_final: false,
+      att_ws_code: 'APPROVED',
+      att_ws_name: 'Approved',
+      att_ws_step: 4,
+      att_ws_final: false,
       att_ws_trans: [{ att_ws_tr_order: 1, att_ws_tr_action: 'Pay', att_ws_tr_to: 'rec_ws_6' }],
     }),
     rec('rec_ws_5', 'dim_status', {
-      att_ws_code: 'REJECTED', att_ws_name: 'Rejected', att_ws_step: 5, att_ws_final: false,
+      att_ws_code: 'REJECTED',
+      att_ws_name: 'Rejected',
+      att_ws_step: 5,
+      att_ws_final: false,
       att_ws_trans: [{ att_ws_tr_order: 1, att_ws_tr_action: 'Rework', att_ws_tr_to: 'rec_ws_1' }],
     }),
     rec('rec_ws_6', 'dim_status', { att_ws_code: 'PAID', att_ws_name: 'Paid', att_ws_step: 6, att_ws_final: true }),
@@ -416,7 +518,8 @@ export const seedData: AppData = {
     rec('rec_a_7', 'dim_account', { att_a_code: '6100', att_a_name: 'Personnel expenses' }),
     rec('rec_a_8', 'dim_account', { att_a_code: '6200', att_a_name: 'Rent and facilities' }),
     rec('rec_a_3', 'dim_account', {
-      att_a_code: 'GP', att_a_name: 'Gross profit',
+      att_a_code: 'GP',
+      att_a_name: 'Gross profit',
       att_a_children: [
         { att_a_ch_account: 'rec_a_1', att_a_ch_order: 1, att_a_ch_mult: 1 },
         { att_a_ch_account: 'rec_a_2', att_a_ch_order: 2, att_a_ch_mult: -1 },

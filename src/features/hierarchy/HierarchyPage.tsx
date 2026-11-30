@@ -35,7 +35,10 @@ export function HierarchyPage() {
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        for (const [k, v] of Object.entries(patch)) v === null ? next.delete(k) : next.set(k, v);
+        for (const [k, v] of Object.entries(patch)) {
+          if (v === null) next.delete(k);
+          else next.set(k, v);
+        }
         return next;
       },
       { replace: !step },
@@ -74,8 +77,8 @@ export function HierarchyPage() {
       <div className="page">
         <main className="content">
           <p className="empty">
-            No hierarchies defined yet. In <ConfigLink to="/config">Configuration</ConfigLink>, add a List attribute with a Reference item field that points to its own
-            dimension (e.g. Entity › Children with Child_Entity).
+            No hierarchies defined yet. In <ConfigLink to="/config">Configuration</ConfigLink>, add a List attribute with a Reference item field that points to
+            its own dimension (e.g. Entity › Children with Child_Entity).
           </p>
         </main>
       </div>
@@ -178,13 +181,7 @@ export function HierarchyPage() {
           </label>
           <label className="mini top-node">
             Top node
-            <SearchSelect
-              options={topOptions}
-              value={top?.id ?? null}
-              onChange={(id) => focus(id)}
-              placeholder="All (full hierarchy)"
-              clearable
-            />
+            <SearchSelect options={topOptions} value={top?.id ?? null} onChange={(id) => focus(id)} placeholder="All (full hierarchy)" clearable />
           </label>
           <div className="hierarchy-config muted small">
             <div>
@@ -219,25 +216,21 @@ export function HierarchyPage() {
 
         {cycles.length > 0 && loopsAllowed && (
           <p className="muted small loops-note">
-            ↻ {cycles.length} loop(s) — allowed for {h.list.key}.{h.field.key}, so this isn't an error. Records that repeat on their own path are shown once more
-            but not expanded again.
+            ↻ {cycles.length} loop(s) — allowed for {h.list.key}.{h.field.key}, so this isn't an error. Records that repeat on their own path are shown once
+            more but not expanded again.
           </p>
         )}
         {cycles.length > 0 && !loopsAllowed && (
           <div className="issue error cycle-banner">
-            <strong>
-              {cycles.length === 1 ? 'Circular reference found' : `${cycles.length} circular references found`}
-            </strong>{' '}
-            — {h.list.key}.{h.field.key} doesn't allow loops. The record that closes the loop is marked ↻ and not expanded further. Remove one of the links to fix it
-            (saving an affected record is blocked until then), or allow circular references on {h.field.key} in{' '}
-            <ConfigLink to={`/config/${dim.id}`}>Configuration</ConfigLink>:
+            <strong>{cycles.length === 1 ? 'Circular reference found' : `${cycles.length} circular references found`}</strong> — {h.list.key}.{h.field.key}{' '}
+            doesn't allow loops. The record that closes the loop is marked ↻ and not expanded further. Remove one of the links to fix it (saving an affected
+            record is blocked until then), or allow circular references on {h.field.key} in <ConfigLink to={`/config/${dim.id}`}>Configuration</ConfigLink>:
             <ul>
               {cycles.map((c) => {
                 const fixIn = c[c.length - 2]; // the record whose list contains the link that closes the loop
                 return (
                   <li key={c.join('>')}>
-                    {c.map(name).join(' → ')}{' '}
-                    <Link to={`/data/${dim.id}?record=${fixIn}`}>open {name(fixIn)}</Link>
+                    {c.map(name).join(' → ')} <Link to={`/data/${dim.id}?record=${fixIn}`}>open {name(fixIn)}</Link>
                   </li>
                 );
               })}

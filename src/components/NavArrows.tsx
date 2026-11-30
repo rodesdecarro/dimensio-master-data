@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 
 /** React Router keeps the position in the history stack in history.state.idx. */
-const currentIdx = () => ((window.history.state as { idx?: number } | null)?.idx ?? 0);
+const currentIdx = () => (window.history.state as { idx?: number } | null)?.idx ?? 0;
 
 /**
  * Back / forward through the app's own history (same as the browser buttons, and Alt+←/→).

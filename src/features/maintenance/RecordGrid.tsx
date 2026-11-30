@@ -62,9 +62,7 @@ export function RecordGrid({ dimension }: { dimension: Dimension }) {
         const va = a.values[sort.attrId];
         const vb = b.values[sort.attrId];
         const cmp =
-          typeof va === 'number' && typeof vb === 'number'
-            ? va - vb
-            : a.cells[sort.attrId].localeCompare(b.cells[sort.attrId], undefined, { numeric: true });
+          typeof va === 'number' && typeof vb === 'number' ? va - vb : a.cells[sort.attrId].localeCompare(b.cells[sort.attrId], undefined, { numeric: true });
         return cmp * sort.dir;
       });
     } else {
@@ -91,8 +89,7 @@ export function RecordGrid({ dimension }: { dimension: Dimension }) {
 
   const setFilter = (attrId: string, f: ColumnFilter) => setFilters((all) => ({ ...all, [attrId]: f }));
 
-  const toggleSort = (attrId: string) =>
-    setSort((s) => (s?.attrId !== attrId ? { attrId, dir: 1 } : s.dir === 1 ? { attrId, dir: -1 } : null));
+  const toggleSort = (attrId: string) => setSort((s) => (s?.attrId !== attrId ? { attrId, dir: 1 } : s.dir === 1 ? { attrId, dir: -1 } : null));
 
   const remove = async (rec: DataRecord) => {
     if ((await deleteRecordChecked(store, dimension, rec)) && modal && modal.mode !== 'new' && modal.record.id === rec.id) setModal(null);
@@ -112,7 +109,12 @@ export function RecordGrid({ dimension }: { dimension: Dimension }) {
         </div>
         <div className="toolbar-actions">
           <input type="search" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <button className={showFilters ? 'toggled' : undefined} onClick={() => setShowFilters((s) => !s)} disabled={columns.length === 0} title="Filter by column">
+          <button
+            className={showFilters ? 'toggled' : undefined}
+            onClick={() => setShowFilters((s) => !s)}
+            disabled={columns.length === 0}
+            title="Filter by column"
+          >
             Filters{activeFilters > 0 && <span className="badge">{activeFilters}</span>}
           </button>
           {activeFilters > 0 && (
@@ -135,7 +137,11 @@ export function RecordGrid({ dimension }: { dimension: Dimension }) {
               No attributes are shown in the grid. Tick "In grid" in <ConfigLink to={`/config/${dimension.id}`}>Configuration</ConfigLink>
               {canEdit && ', or open records with + New'}.
             </>
-          ) : <>This dimension has no attributes yet. Define them in <ConfigLink to={`/config/${dimension.id}`}>Configuration</ConfigLink>.</>}
+          ) : (
+            <>
+              This dimension has no attributes yet. Define them in <ConfigLink to={`/config/${dimension.id}`}>Configuration</ConfigLink>.
+            </>
+          )}
         </p>
       ) : (
         <div className="table-wrap">
@@ -193,26 +199,28 @@ export function RecordGrid({ dimension }: { dimension: Dimension }) {
                       </td>
                     );
                   })}
-                  {canEdit && <td className="actions-col">
-                    <button
-                      className="link"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setModal({ mode: 'edit', record: rec });
-                      }}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className="link danger"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void remove(rec);
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </td>}
+                  {canEdit && (
+                    <td className="actions-col">
+                      <button
+                        className="link"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setModal({ mode: 'edit', record: rec });
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className="link danger"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void remove(rec);
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
               {rows.length === 0 && (
@@ -285,8 +293,20 @@ function FilterCell({ attr, filter, onChange }: { attr: Attribute; filter?: Colu
       const type = attr.dataType === 'date' ? 'date' : 'number';
       return (
         <div className="filter-range">
-          <input type={type} aria-label={`${label} from`} placeholder="from" value={f.min ?? ''} onChange={(e) => onChange({ ...f, min: e.target.value || undefined })} />
-          <input type={type} aria-label={`${label} to`} placeholder="to" value={f.max ?? ''} onChange={(e) => onChange({ ...f, max: e.target.value || undefined })} />
+          <input
+            type={type}
+            aria-label={`${label} from`}
+            placeholder="from"
+            value={f.min ?? ''}
+            onChange={(e) => onChange({ ...f, min: e.target.value || undefined })}
+          />
+          <input
+            type={type}
+            aria-label={`${label} to`}
+            placeholder="to"
+            value={f.max ?? ''}
+            onChange={(e) => onChange({ ...f, max: e.target.value || undefined })}
+          />
         </div>
       );
     }
@@ -305,9 +325,7 @@ function FilterCell({ attr, filter, onChange }: { attr: Attribute; filter?: Colu
       const ref = attr.reference;
       const target = ref && lookup.dimension(ref.targetDimensionId);
       const options = target
-        ? [...lookup.recordsOf(target.id)]
-            .sort(compareRecords(target, lookup))
-            .map((r) => ({ id: r.id, label: renderRecord(target, r, lookup) }))
+        ? [...lookup.recordsOf(target.id)].sort(compareRecords(target, lookup)).map((r) => ({ id: r.id, label: renderRecord(target, r, lookup) }))
         : [];
       return (
         <select aria-label={label} value={value} onChange={(e) => onChange({ kind: 'ref', value: e.target.value })}>

@@ -59,7 +59,12 @@ export function buildHierarchy(
   const links = (rec: DataRecord): ListItem[] => {
     const items = listItems(rec.values[h.list.id]).filter((i) => typeof i[h.field.id] === 'string' && byId.has(i[h.field.id] as string));
     const by = options.orderFieldId;
-    return by ? items.map((item, pos) => ({ item, pos })).sort((a, b) => compareValues(a.item[by], b.item[by]) || a.pos - b.pos).map((x) => x.item) : items;
+    return by
+      ? items
+          .map((item, pos) => ({ item, pos }))
+          .sort((a, b) => compareValues(a.item[by], b.item[by]) || a.pos - b.pos)
+          .map((x) => x.item)
+      : items;
   };
 
   const childIds = new Set(records.flatMap((r) => links(r).map((i) => i[h.field.id] as string)));

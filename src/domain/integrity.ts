@@ -85,7 +85,10 @@ function checkAttribute(a: Attribute, name: string, dimsById: Map<string, Dimens
     }
     if (a.list?.sortBy && !fields.some((f) => f.id === a.list!.sortBy))
       errors.push(`Attribute "${name}": "Order items by" refers to an item field that no longer exists.`);
-    for (const e of analyzeTemplate(a.list?.displayTemplate ?? '', fields.map((f) => f.key)).errors)
+    for (const e of analyzeTemplate(
+      a.list?.displayTemplate ?? '',
+      fields.map((f) => f.key),
+    ).errors)
       errors.push(`Attribute "${name}" display template: ${e}`);
   }
 }
@@ -133,7 +136,13 @@ export function renameKeysInTemplates(dim: Dimension, renames: KeyRename[]): Dim
 
 /** The dimension as it should be saved: templates follow renamed keys. Run validateDimension on the result. */
 export function prepareDimensionSave(draft: Dimension, data: AppData): Dimension {
-  return renameKeysInTemplates(draft, findKeyRenames(data.dimensions.find((d) => d.id === draft.id), draft));
+  return renameKeysInTemplates(
+    draft,
+    findKeyRenames(
+      data.dimensions.find((d) => d.id === draft.id),
+      draft,
+    ),
+  );
 }
 
 /**
@@ -152,7 +161,10 @@ export function validateDimension(draft: Dimension, data: AppData): Issues {
   if (!draft.label.trim()) errors.push('Dimension label is required.');
   if (draft.attributes.length === 0) warnings.push('The dimension has no attributes.');
   else if (!draft.attributes.some((a) => a.isKey)) warnings.push('No attribute is marked as key.');
-  for (const e of analyzeTemplate(draft.displayTemplate ?? '', draft.attributes.map((a) => a.key)).errors)
+  for (const e of analyzeTemplate(
+    draft.displayTemplate ?? '',
+    draft.attributes.map((a) => a.key),
+  ).errors)
     errors.push(`Display template: ${e}`);
   if (draft.sortBy && !draft.attributes.some((a) => a.id === draft.sortBy)) errors.push('"Order by" refers to an attribute that no longer exists.');
 

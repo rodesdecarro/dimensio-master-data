@@ -24,7 +24,8 @@ export function LogPage() {
   // dimensions that appear in the log (including deleted ones, by their logged label)
   const dims = useMemo(() => {
     const m = new Map<string, string>();
-    for (const e of log) if (e.dimensionId) m.set(e.dimensionId, data.dimensions.find((d) => d.id === e.dimensionId)?.label ?? e.dimensionLabel ?? e.dimensionId);
+    for (const e of log)
+      if (e.dimensionId) m.set(e.dimensionId, data.dimensions.find((d) => d.id === e.dimensionId)?.label ?? e.dimensionLabel ?? e.dimensionId);
     return [...m].sort((a, b) => a[1].localeCompare(b[1]));
   }, [log, data.dimensions]);
 

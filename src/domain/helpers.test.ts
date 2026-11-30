@@ -5,10 +5,23 @@ import { sortUsers } from './users';
 describe('attribute()', () => {
   it('fills the defaults: label = key, a key is required and unique, no constraints', () => {
     expect(attribute({ id: 'a', key: 'Name', dataType: 'string', order: 1 })).toEqual({
-      id: 'a', key: 'Name', label: 'Name', dataType: 'string', order: 1, required: false, unique: false, isKey: false, constraints: {},
+      id: 'a',
+      key: 'Name',
+      label: 'Name',
+      dataType: 'string',
+      order: 1,
+      required: false,
+      unique: false,
+      isKey: false,
+      constraints: {},
     });
     expect(attribute({ id: 'b', key: 'Code', dataType: 'string', order: 1, isKey: true })).toMatchObject({ required: true, unique: true, isKey: true });
-    expect(attribute({ id: 'c', key: 'X', label: 'Ex', dataType: 'integer', order: 2, required: true, constraints: { min: 1 } })).toMatchObject({ label: 'Ex', required: true, unique: false, constraints: { min: 1 } });
+    expect(attribute({ id: 'c', key: 'X', label: 'Ex', dataType: 'integer', order: 2, required: true, constraints: { min: 1 } })).toMatchObject({
+      label: 'Ex',
+      required: true,
+      unique: false,
+      constraints: { min: 1 },
+    });
   });
 });
 

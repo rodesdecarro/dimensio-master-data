@@ -93,10 +93,38 @@ export function App() {
         <Route path="/data" element={<MaintenancePage />} />
         <Route path="/data/:dimId" element={<MaintenancePage />} />
         <Route path="/hierarchy" element={<HierarchyPage />} />
-        <Route path="/log" element={<RequirePermission permission="viewLog"><LogPage /></RequirePermission>} />
-        <Route path="/config" element={<RequirePermission permission="configure"><ConfigPage /></RequirePermission>} />
-        <Route path="/config/:dimId" element={<RequirePermission permission="configure"><ConfigPage /></RequirePermission>} />
-        <Route path="/users" element={<RequirePermission permission="manageUsers"><UsersPage /></RequirePermission>} />
+        <Route
+          path="/log"
+          element={
+            <RequirePermission permission="viewLog">
+              <LogPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/config"
+          element={
+            <RequirePermission permission="configure">
+              <ConfigPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/config/:dimId"
+          element={
+            <RequirePermission permission="configure">
+              <ConfigPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/users"
+          element={
+            <RequirePermission permission="manageUsers">
+              <UsersPage />
+            </RequirePermission>
+          }
+        />
         <Route path="*" element={<Navigate to="/data" replace />} />
       </Routes>
     </div>
@@ -114,7 +142,15 @@ function HeaderMenu({ tabs, actions }: { tabs: ReactNode; actions: ReactNode }) 
   useDismiss(ref, open, close);
   return (
     <div className="header-menu" ref={ref}>
-      <button type="button" className="header-menu-button" aria-label="Menu" aria-haspopup="menu" aria-expanded={open} title="Menu" onClick={() => setOpen((o) => !o)}>
+      <button
+        type="button"
+        className="header-menu-button"
+        aria-label="Menu"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title="Menu"
+        onClick={() => setOpen((o) => !o)}
+      >
         ☰
       </button>
       {open && (

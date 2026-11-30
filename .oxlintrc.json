@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "unicorn", "oxc", "import"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
+    "react/react-in-jsx-scope": "off",
+    // 3 known spots sync state from the URL / storage in an effect; worth revisiting, not blocking
+    "react/set-state-in-effect": "warn",
+
+    // promises must be awaited or marked `void`
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": ["error", { "checksVoidReturn": { "attributes": false } }],
+    "typescript/await-thenable": "error",
+    "no-unused-expressions": "error",
+
+    // methods destructured from objects (const { can } = useStore()) are closures that don't use `this`
+    "typescript/unbound-method": "off",
+    // `Value` includes list items, so every String(value) is flagged; callers check the data type first
+    "typescript/no-base-to-string": "off",
+    "typescript/restrict-template-expressions": "off",
+    // sorting strings without a compare function is fine
+    "typescript/require-array-sort-compare": "off"
+  },
+  "ignorePatterns": ["dist", "node_modules"]
+}

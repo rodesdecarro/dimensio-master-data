@@ -49,7 +49,12 @@ export function SearchSelect({ id, options, value, onChange, disabled, invalid, 
   const openList = () => {
     setQuery('');
     setOpen(true);
-    setActive(Math.max(0, options.filter((o) => !exclude?.has(o.id)).findIndex((o) => o.id === value)));
+    setActive(
+      Math.max(
+        0,
+        options.filter((o) => !exclude?.has(o.id)).findIndex((o) => o.id === value),
+      ),
+    );
   };
   const pick = (o: SearchOption | undefined) => {
     if (!o) return;
@@ -92,7 +97,11 @@ export function SearchSelect({ id, options, value, onChange, disabled, invalid, 
         }}
       />
       {clearable && value && !disabled && (
-        <button type="button" className="combo-clear" title="Clear" onMouseDown={(e) => e.preventDefault()}
+        <button
+          type="button"
+          className="combo-clear"
+          title="Clear"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => {
             e.preventDefault(); // inside a <label>, don't let the click re-open the list
             onChange(null);

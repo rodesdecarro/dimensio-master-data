@@ -13,16 +13,25 @@ const field = (id: string, key: string, dataType: Attribute['dataType'], order: 
 /** Node: Code (key), Currency (inherits down Children), Children list → Node. */
 function makeDim(currency: Partial<Attribute> = {}, allowCycles = false): Dimension {
   return {
-    id: 'dim_n', key: 'Node', label: 'Node', description: '', displayTemplate: '{Code} {Currency}',
+    id: 'dim_n',
+    key: 'Node',
+    label: 'Node',
+    description: '',
+    displayTemplate: '{Code} {Currency}',
     attributes: [
       field('code', 'Code', 'string', 1, { isKey: true }),
       field('cur', 'Currency', 'string', 2, { required: true, inherit: { listId: 'ch', fieldId: 'ch_n' }, ...currency }),
-      field('ch', 'Children', 'list', 3, { list: { fields: [field('ch_n', 'Child', 'reference', 1, { reference: { targetDimensionId: 'dim_n', allowCycles } })] } }),
+      field('ch', 'Children', 'list', 3, {
+        list: { fields: [field('ch_n', 'Child', 'reference', 1, { reference: { targetDimensionId: 'dim_n', allowCycles } })] },
+      }),
     ],
   };
 }
 const node = (code: string, cur: string | null, children: string[] = []): DataRecord => ({
-  id: code, dimensionId: 'dim_n', createdAt: ts, updatedAt: ts,
+  id: code,
+  dimensionId: 'dim_n',
+  createdAt: ts,
+  updatedAt: ts,
   values: { code, cur, ch: children.map((c) => ({ ch_n: c })) } as Values,
 });
 
@@ -35,8 +44,15 @@ const dim = makeDim();
 const data: AppData = {
   dimensions: [dim],
   records: [
-    node('A', 'EUR', ['B', 'C']), node('B', null, ['D', 'E']), node('C', 'GBP', ['D']), node('D', null), node('E', null), node('F', null),
-    node('G', 'EUR', ['H']), node('I', 'EUR', ['H']), node('H', null),
+    node('A', 'EUR', ['B', 'C']),
+    node('B', null, ['D', 'E']),
+    node('C', 'GBP', ['D']),
+    node('D', null),
+    node('E', null),
+    node('F', null),
+    node('G', 'EUR', ['H']),
+    node('I', 'EUR', ['H']),
+    node('H', null),
   ],
 };
 const cur = dim.attributes[1];
@@ -58,7 +74,10 @@ describe('inherited attributes', () => {
     const e = resolve('D');
     expect(e.kind).toBe('conflict');
     if (e.kind !== 'conflict') return;
-    expect(e.candidates.map((c) => [c.value, c.sources]).sort()).toEqual([['EUR', ['A']], ['GBP', ['C']]]);
+    expect(e.candidates.map((c) => [c.value, c.sources]).sort()).toEqual([
+      ['EUR', ['A']],
+      ['GBP', ['C']],
+    ]);
     expect(inh.effectiveValues(data.records.find((r) => r.id === 'D')!.values, 'D').cur).toBeNull();
   });
 
@@ -72,8 +91,20 @@ describe('inherited attributes', () => {
 
   it('templates and lookups use the effective value', () => {
     const lookup = makeLookup(data);
-    expect(renderRecord(dim, data.records.find((r) => r.id === 'E')!, lookup)).toBe('E EUR');
-    expect(renderRecord(dim, data.records.find((r) => r.id === 'D')!, lookup)).toBe('D '); // conflict: empty
+    expect(
+      renderRecord(
+        dim,
+        data.records.find((r) => r.id === 'E')!,
+        lookup,
+      ),
+    ).toBe('E EUR');
+    expect(
+      renderRecord(
+        dim,
+        data.records.find((r) => r.id === 'D')!,
+        lookup,
+      ),
+    ).toBe('D '); // conflict: empty
   });
 
   it('validation: an inherited value satisfies "required"; a conflict or nothing does not', () => {

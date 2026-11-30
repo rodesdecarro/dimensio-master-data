@@ -93,7 +93,12 @@ function UserRow({ user }: { user?: User }) {
         {error && <div className="error">{error}</div>}
       </td>
       <td>
-        <select aria-label="Role" value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value as Role })} title={ROLE_INFO[draft.role].description}>
+        <select
+          aria-label="Role"
+          value={draft.role}
+          onChange={(e) => setDraft({ ...draft, role: e.target.value as Role })}
+          title={ROLE_INFO[draft.role].description}
+        >
           {ROLES.map((r) => (
             <option key={r} value={r}>
               {ROLE_INFO[r].label}

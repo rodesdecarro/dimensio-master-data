@@ -28,10 +28,7 @@ export interface Candidate {
 }
 
 export type Effective =
-  | { kind: 'own'; value: Value }
-  | { kind: 'inherited'; value: Value; sources: string[] }
-  | { kind: 'conflict'; candidates: Candidate[] }
-  | { kind: 'none' };
+  { kind: 'own'; value: Value } | { kind: 'inherited'; value: Value; sources: string[] } | { kind: 'conflict'; candidates: Candidate[] } | { kind: 'none' };
 
 export interface Inheritance {
   /** Inheriting attributes of the dimension (empty = nothing to do). */
@@ -56,7 +53,9 @@ export function fromCandidates(candidates: Candidate[]): Effective {
 /** Inheritance rules of `dim` over its records. Use Lookup.inheritance(dim), which builds this once per snapshot. */
 export function buildInheritance(dimRecords: readonly DataRecord[], dim: Dimension): Inheritance {
   const hierarchies = hierarchyOptions(dim);
-  const attributes = dim.attributes.filter((a) => a.inherit && canInherit(a) && hierarchies.some((h) => h.list.id === a.inherit!.listId && h.field.id === a.inherit!.fieldId));
+  const attributes = dim.attributes.filter(
+    (a) => a.inherit && canInherit(a) && hierarchies.some((h) => h.list.id === a.inherit!.listId && h.field.id === a.inherit!.fieldId),
+  );
   const records = new Map(dimRecords.map((r) => [r.id, r]));
 
   // child id -> parent ids, per hierarchy ("listId.fieldId")

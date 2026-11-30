@@ -16,7 +16,14 @@ export function UserMenu() {
   const users = sortUsers(store.users);
   return (
     <div className="user-menu" ref={ref}>
-      <button type="button" className="user" aria-haspopup="menu" aria-expanded={open} title="Changes are logged under this user. Click to switch user." onClick={() => setOpen((o) => !o)}>
+      <button
+        type="button"
+        className="user"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title="Changes are logged under this user. Click to switch user."
+        onClick={() => setOpen((o) => !o)}
+      >
         <span className="user-name">{store.user.name}</span> <span className={`role-badge ${store.user.role}`}>{ROLE_INFO[store.user.role].label}</span> ▾
       </button>
       {open && (

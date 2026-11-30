@@ -30,7 +30,8 @@ describe('demo data', () => {
     for (const r of data.records)
       for (const v of Object.values(r.values)) {
         if (typeof v === 'string' && v.startsWith('rec_')) expect(ids.has(v), `${r.id} → ${v}`).toBe(true);
-        for (const item of listItems(v)) for (const iv of Object.values(item)) if (typeof iv === 'string' && iv.startsWith('rec_')) expect(ids.has(iv), `${r.id} → ${iv}`).toBe(true);
+        for (const item of listItems(v))
+          for (const iv of Object.values(item)) if (typeof iv === 'string' && iv.startsWith('rec_')) expect(ids.has(iv), `${r.id} → ${iv}`).toBe(true);
       }
   });
 
@@ -45,7 +46,9 @@ describe('demo data', () => {
 
   it('each profit center rolls up exactly once per hierarchy: BU, country segment and company code', () => {
     const parents = new Map<string, string[]>();
-    for (const r of entities) for (const item of listItems(r.values.att_ent_children)) parents.set(item.att_ent_ch_entity as string, [...(parents.get(item.att_ent_ch_entity as string) ?? []), r.values.att_ent_type as string]);
+    for (const r of entities)
+      for (const item of listItems(r.values.att_ent_children))
+        parents.set(item.att_ent_ch_entity as string, [...(parents.get(item.att_ent_ch_entity as string) ?? []), r.values.att_ent_type as string]);
     expect(ofType('PC').length).toBe(31);
     for (const pc of ofType('PC')) expect((parents.get(pc.id) ?? []).sort(), String(pc.values.att_ent_id)).toEqual(['rec_et_BU', 'rec_et_CC', 'rec_et_CSEG']);
   });
@@ -70,7 +73,11 @@ describe('demo data', () => {
     expect(byCode('TOT_LEG').values.att_ent_currency).toBe('rec_cur_USD');
     expect(byCode('CC_GB01').values.att_ent_currency).toBe('rec_cur_GBP');
     expect(byCode('CT_US').values.att_ent_currency).toBeNull();
-    expect(ofType('PC').filter((r) => r.values.att_ent_currency).map((r) => r.values.att_ent_id)).toEqual(['PC_CH_CORP_TRS']);
+    expect(
+      ofType('PC')
+        .filter((r) => r.values.att_ent_currency)
+        .map((r) => r.values.att_ent_id),
+    ).toEqual(['PC_CH_CORP_TRS']);
     // inherited
     expect(resolve('GBU_PET')).toEqual({ kind: 'inherited', value: 'rec_cur_USD', sources: [eid('TOT_SEG')] });
     expect(resolve('CS_FR_PET')).toEqual({ kind: 'inherited', value: 'rec_cur_EUR', sources: [eid('CT_FR')] });
@@ -78,7 +85,9 @@ describe('demo data', () => {
     expect(fr.kind === 'inherited' && [fr.value, [...fr.sources].sort()]).toEqual(['rec_cur_EUR', [eid('BU_FOOD_FR'), eid('CC_FR01'), eid('CT_FR')]]);
     expect(resolve('PC_US_PET_VET')).toMatchObject({ kind: 'inherited', value: 'rec_cur_USD' });
     // every profit center gets a currency, except the deliberate conflict
-    for (const pc of ofType('PC')) if (pc.values.att_ent_id !== 'PC_CH_CORP_IP') expect(['own', 'inherited'], String(pc.values.att_ent_id)).toContain(resolve(String(pc.values.att_ent_id)).kind);
+    for (const pc of ofType('PC'))
+      if (pc.values.att_ent_id !== 'PC_CH_CORP_IP')
+        expect(['own', 'inherited'], String(pc.values.att_ent_id)).toContain(resolve(String(pc.values.att_ent_id)).kind);
     // CH01 works in USD, its country and business unit in CHF: the Treasury Center settles it, Brands & IP doesn't
     expect(resolve('PC_CH_CORP_TRS')).toEqual({ kind: 'own', value: 'rec_cur_USD' });
     const ip = resolve('PC_CH_CORP_IP');

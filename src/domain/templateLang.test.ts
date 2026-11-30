@@ -83,6 +83,14 @@ describe('template language: checks and renames', () => {
     expect(renameTemplateFields(t, new Map([['M', 'Multiplier']]))).toBe(
       '[color={IF(Multiplier < 0, "red", "M")}]{IF(Multiplier = 1, "M", Multiplier & Code)}[/color] M {Code}',
     );
-    expect(renameTemplateFields('{A} {B}', new Map([['A', 'B'], ['B', 'A']]))).toBe('{B} {A}');
+    expect(
+      renameTemplateFields(
+        '{A} {B}',
+        new Map([
+          ['A', 'B'],
+          ['B', 'A'],
+        ]),
+      ),
+    ).toBe('{B} {A}');
   });
 });

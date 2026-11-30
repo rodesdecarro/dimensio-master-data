@@ -4,7 +4,8 @@ A metadata-driven master data app. Admins define **dimensions** (e.g. Entity, Ac
 
 ## Commands
 
-- `npm run check`: type check + unit tests + build. Run it before saying a change is done and before committing.
+- `npm run check`: type check + lint + format check + unit tests + build. Run it before saying a change is done and before committing.
+- `npm run lint` (oxlint, type-aware; ESLint's TypeScript plugin doesn't support TypeScript 7 yet), `npm run format` (Prettier, `.ts`/`.tsx` only; `styles.css` keeps its one-line rules). Why some lint rules are off is noted in `.oxlintrc.json`.
 - `npm test`: unit tests only (Vitest, `src/**/*.test.ts`).
 - `npm run dev` (http://localhost:5173), or `server.bat start|stop|restart|status` on Windows.
 - Unit tests cover `src/domain` and `src/data`, not the screens. For UI changes, also check the page in a browser (headless Chrome screenshots work on this machine). Don't claim a UI change works from tests alone.

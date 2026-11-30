@@ -42,7 +42,10 @@ export interface ChangeContext {
 
 const same = (a: Value | undefined, b: Value | undefined) => (isEmpty(a) && isEmpty(b)) || deepEqual(a ?? null, b ?? null);
 
-function entry(ctx: ChangeContext, fields: Omit<AuditEntry, 'id' | 'at' | 'userId' | 'userName' | 'changes' | 'notes'> & Partial<Pick<AuditEntry, 'changes' | 'notes'>>): AuditEntry {
+function entry(
+  ctx: ChangeContext,
+  fields: Omit<AuditEntry, 'id' | 'at' | 'userId' | 'userName' | 'changes' | 'notes'> & Partial<Pick<AuditEntry, 'changes' | 'notes'>>,
+): AuditEntry {
   return { id: newId('log'), at: ctx.at ?? new Date().toISOString(), userId: ctx.userId, userName: ctx.userName, changes: [], notes: [], ...fields };
 }
 
@@ -50,7 +53,13 @@ function entry(ctx: ChangeContext, fields: Omit<AuditEntry, 'id' | 'at' | 'userI
  * Log entry for creating, updating or deleting a record; null when an update changes nothing.
  * `data` is the state used to render references (before the change for deletes, after it otherwise).
  */
-export function recordEntry(ctx: ChangeContext, dim: Dimension, before: DataRecord | undefined, after: DataRecord | undefined, data: AppData): AuditEntry | null {
+export function recordEntry(
+  ctx: ChangeContext,
+  dim: Dimension,
+  before: DataRecord | undefined,
+  after: DataRecord | undefined,
+  data: AppData,
+): AuditEntry | null {
   const lookup = makeLookup(data);
   const action: AuditAction = !before ? 'create' : !after ? 'delete' : 'update';
   const changes: FieldChange[] = sortedAttributes(dim)
@@ -66,7 +75,15 @@ export function recordEntry(ctx: ChangeContext, dim: Dimension, before: DataReco
     }));
   if (action === 'update' && changes.length === 0) return null;
   const rec = (after ?? before)!;
-  return entry(ctx, { action, target: 'record', dimensionId: dim.id, dimensionLabel: dim.label, recordId: rec.id, title: recordTitle(dim, rec, lookup), changes });
+  return entry(ctx, {
+    action,
+    target: 'record',
+    dimensionId: dim.id,
+    dimensionLabel: dim.label,
+    recordId: rec.id,
+    title: recordTitle(dim, rec, lookup),
+    changes,
+  });
 }
 
 const ATTRIBUTE_PROPS: [keyof Attribute, string][] = [
@@ -88,7 +105,8 @@ export function describeDimensionChange(before: Dimension | undefined, after: Di
   if (before.key !== after.key) notes.push(`Renamed dimension key ${before.key} → ${after.key}`);
   if (before.label !== after.label) notes.push(`Label: ${before.label} → ${after.label}`);
   if (before.description !== after.description) notes.push('Description changed');
-  if (before.displayTemplate !== after.displayTemplate) notes.push(`Display template: ${before.displayTemplate || '(suggested)'} → ${after.displayTemplate || '(suggested)'}`);
+  if (before.displayTemplate !== after.displayTemplate)
+    notes.push(`Display template: ${before.displayTemplate || '(suggested)'} → ${after.displayTemplate || '(suggested)'}`);
   if (before.sortBy !== after.sortBy) {
     const name = (d: Dimension) => d.attributes.find((a) => a.id === d.sortBy)?.key ?? 'display text';
     notes.push(`Order by: ${name(before)} → ${name(after)}`);
@@ -112,7 +130,10 @@ export function describeDimensionChange(before: Dimension | undefined, after: Di
   }
   for (const o of before.attributes) if (!after.attributes.some((a) => a.id === o.id)) notes.push(`Removed attribute ${o.key}`);
 
-  const order = (d: Dimension) => sortedAttributes(d).map((a) => a.id).filter((id) => before.attributes.some((x) => x.id === id) && after.attributes.some((x) => x.id === id));
+  const order = (d: Dimension) =>
+    sortedAttributes(d)
+      .map((a) => a.id)
+      .filter((id) => before.attributes.some((x) => x.id === id) && after.attributes.some((x) => x.id === id));
   if (!deepEqual(order(before), order(after))) notes.push('Reordered attributes');
   return notes;
 }
@@ -122,7 +143,14 @@ export function dimensionEntry(ctx: ChangeContext, before: Dimension | undefined
   const notes = describeDimensionChange(before, after);
   if (affectedRecords) notes.push(`Values removed or re-sorted in ${affectedRecords} record(s)`);
   if (notes.length === 0) return null;
-  return entry(ctx, { action: before ? 'update' : 'create', target: 'dimension', dimensionId: after.id, dimensionLabel: after.label, title: after.label, notes });
+  return entry(ctx, {
+    action: before ? 'update' : 'create',
+    target: 'dimension',
+    dimensionId: after.id,
+    dimensionLabel: after.label,
+    title: after.label,
+    notes,
+  });
 }
 
 export function dimensionDeleteEntry(ctx: ChangeContext, dim: Dimension, deletedRecords: number): AuditEntry {

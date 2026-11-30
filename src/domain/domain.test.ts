@@ -52,7 +52,11 @@ describe('templates (one per dimension, one per list)', () => {
   it('list items use the list template, whose references use their target template', () => {
     const accChildren = account.attributes.find((a) => a.key === 'Children')!;
     const items = valuesOf('rec_a_3').att_a_children as ListItem[];
-    expect(items.map((i) => renderListItem(accChildren, i, lookup))).toEqual(['(+) Revenue (4000)', '(-) Cost of goods sold (5000)', '(x0.7) Income from associates (7100)']);
+    expect(items.map((i) => renderListItem(accChildren, i, lookup))).toEqual([
+      '(+) Revenue (4000)',
+      '(-) Cost of goods sold (5000)',
+      '(x0.7) Income from associates (7100)',
+    ]);
     expect(renderListItem(children, child('rec_e_5', 1), lookup)).toBe('Pet Nutrition Italy (1101)');
   });
   it('falls back to a suggested template when none is set', () => {
@@ -61,7 +65,12 @@ describe('templates (one per dimension, one per list)', () => {
   });
   it('orders records by the dimension "Order by" attribute', () => {
     const recs = data.records.filter((r) => r.dimensionId === 'dim_entity_category');
-    expect([...recs].reverse().sort(compareRecords(category, lookup)).map((r) => r.id)).toEqual(['rec_ec_1', 'rec_ec_2', 'rec_ec_3']);
+    expect(
+      [...recs]
+        .reverse()
+        .sort(compareRecords(category, lookup))
+        .map((r) => r.id),
+    ).toEqual(['rec_ec_1', 'rec_ec_2', 'rec_ec_3']);
     const byAlias = { ...category, sortBy: 'att_ec_alias' };
     expect([...recs].sort(compareRecords(byAlias, lookup)).map((r) => r.id)).toEqual(['rec_ec_3', 'rec_ec_1', 'rec_ec_2']); // Branch, Holding, Operating
   });
@@ -94,21 +103,37 @@ describe('integrity', () => {
 
 describe('lists (item fields; references inside them form hierarchies)', () => {
   it('accepts the seed (including the Workflow Status loops, which are allowed)', () => {
-    for (const r of data.records) expect(validateRecord(data.dimensions.find((d) => d.id === r.dimensionId)!, r.values, data, r.id)).toEqual({});
+    for (const r of data.records)
+      expect(
+        validateRecord(
+          data.dimensions.find((d) => d.id === r.dimensionId)!,
+          r.values,
+          data,
+          r.id,
+        ),
+      ).toEqual({});
     for (const d of data.dimensions) expect(validateDimension(d, data).errors).toEqual([]);
   });
   it('displays items in order, leaving out the sort field', () => {
     const shuffled = [child('rec_e_7', 3), child('rec_e_5', 1), child('rec_e_6', 2)];
     expect(formatValue(children, shuffled, makeLookup(data))).toBe('Pet Nutrition Italy (1101), Snacking Italy (1102), Food Italy (1103)');
-    expect((normalizeValues(entity, { att_e_children: shuffled }).att_e_children as ListItem[]).map((i) => i.att_e_ch_entity)).toEqual(['rec_e_5', 'rec_e_6', 'rec_e_7']);
+    expect((normalizeValues(entity, { att_e_children: shuffled }).att_e_children as ListItem[]).map((i) => i.att_e_ch_entity)).toEqual([
+      'rec_e_5',
+      'rec_e_6',
+      'rec_e_7',
+    ]);
     const accChildren = account.attributes.find((a) => a.key === 'Children')!;
-    expect(formatValue(accChildren, valuesOf('rec_a_3').att_a_children, makeLookup(data))).toBe('(+) Revenue (4000), (-) Cost of goods sold (5000), (x0.7) Income from associates (7100)');
+    expect(formatValue(accChildren, valuesOf('rec_a_3').att_a_children, makeLookup(data))).toBe(
+      '(+) Revenue (4000), (-) Cost of goods sold (5000), (x0.7) Income from associates (7100)',
+    );
   });
   it('validates item fields: required, unique in list, broken reference, self-containment', () => {
     expect(validateRecord(entity, withChildren('rec_e_4', [child('rec_e_5', 1), child('rec_e_5', 2)]), data, 'rec_e_4').att_e_children).toMatch(
       /Row 1: Entity: Must be unique in the list \(Pet Nutrition Italy \(1101\) is used twice\)/,
     );
-    expect(validateRecord(entity, withChildren('rec_e_4', [child('rec_e_5', 1), child('rec_e_6', 1)]), data, 'rec_e_4').att_e_children).toMatch(/Order: Must be unique/);
+    expect(validateRecord(entity, withChildren('rec_e_4', [child('rec_e_5', 1), child('rec_e_6', 1)]), data, 'rec_e_4').att_e_children).toMatch(
+      /Order: Must be unique/,
+    );
     expect(validateRecord(entity, withChildren('rec_e_4', [child(null, 1)]), data, 'rec_e_4').att_e_children).toBe('Row 1: Entity: Required');
     expect(validateRecord(entity, withChildren('rec_e_4', [child('nope', 1)]), data, 'rec_e_4').att_e_children).toMatch(/does not exist/);
     expect(validateRecord(entity, withChildren('rec_e_4', [child('rec_e_4', 1)]), data, 'rec_e_4').att_e_children).toMatch(/can't contain itself/);
@@ -116,7 +141,9 @@ describe('lists (item fields; references inside them form hierarchies)', () => {
   it('blocks circular hierarchies', () => {
     // Multisales Italy already contains Pet Nutrition Italy; Pet Nutrition Italy can't contain Multisales Italy.
     const cycle = withChildren('rec_e_5', [child('rec_e_4', 1)]);
-    expect(validateRecord(entity, cycle, data, 'rec_e_5').att_e_children).toBe('Circular hierarchy: Pet Nutrition Italy (1101) → Multisales Italy (1100) → Pet Nutrition Italy (1101)');
+    expect(validateRecord(entity, cycle, data, 'rec_e_5').att_e_children).toBe(
+      'Circular hierarchy: Pet Nutrition Italy (1101) → Multisales Italy (1100) → Pet Nutrition Italy (1101)',
+    );
   });
   it('treats references inside lists as usages (blocks deletion)', () => {
     expect(findRecordUsages('rec_e_6', data).map((u) => u.record.id)).toEqual(['rec_e_4']);
@@ -202,7 +229,13 @@ describe('grid filters', () => {
 
   it('text: contains, case-insensitive, also on lists (by displayed names / emails)', () => {
     expect(visible('Alias', { kind: 'text', q: 'italy' })).toEqual([
-      'Multisales Italy', 'Pet Nutrition Italy', 'Snacking Italy', 'Food Italy', 'Sweet Snacks Italy', 'Savory Snacks Italy', 'Snacking Italy Distribution',
+      'Multisales Italy',
+      'Pet Nutrition Italy',
+      'Snacking Italy',
+      'Food Italy',
+      'Sweet Snacks Italy',
+      'Savory Snacks Italy',
+      'Snacking Italy Distribution',
     ]);
     expect(visible('Children', { kind: 'text', q: 'chips' })).toEqual(['Savory Snacks Italy']);
     expect(visible('Emails', { kind: 'text', q: 'finance@' })).toEqual(['Multisales Italy']);
@@ -231,7 +264,10 @@ describe('hierarchy view', () => {
   const lookup = makeLookup(data);
   const h = hierarchyOptions(entity)[0];
   const outline = (nodes: TreeNode[], depth = 0): string[] =>
-    nodes.flatMap((n) => [`${'- '.repeat(depth + 1)}${n.link ? renderListItem(children, n.link, lookup) : renderRecord(entity, n.record, lookup)}`, ...outline(n.children, depth + 1)]);
+    nodes.flatMap((n) => [
+      `${'- '.repeat(depth + 1)}${n.link ? renderListItem(children, n.link, lookup) : renderRecord(entity, n.record, lookup)}`,
+      ...outline(n.children, depth + 1),
+    ]);
 
   it('finds Children.Child_Entity as the Entity hierarchy', () => {
     expect(hierarchyOptions(entity).map((o) => `${o.list.key}.${o.field.key}`)).toEqual(['Children.Child_Entity']);
@@ -279,7 +315,10 @@ describe('hierarchy view', () => {
   it('orders children by the chosen field, or as stored', () => {
     const reordered: AppData = structuredClone(data);
     reordered.records.find((r) => r.id === 'rec_e_4')!.values.att_e_children = [child('rec_e_7', 1), child('rec_e_5', 3), child('rec_e_6', 2)];
-    const kids = (orderFieldId?: string) => buildHierarchy(reordered, entity.id, h, { orderFieldId }).find((n) => n.record.id === 'rec_e_4')!.children.map((c) => c.record.id);
+    const kids = (orderFieldId?: string) =>
+      buildHierarchy(reordered, entity.id, h, { orderFieldId })
+        .find((n) => n.record.id === 'rec_e_4')!
+        .children.map((c) => c.record.id);
     expect(kids('att_e_ch_order')).toEqual(['rec_e_7', 'rec_e_6', 'rec_e_5']);
     expect(kids()).toEqual(['rec_e_7', 'rec_e_5', 'rec_e_6']);
   });
@@ -288,7 +327,10 @@ describe('hierarchy view', () => {
     const roots = buildHierarchy(data, account.id, accH, { orderFieldId: 'att_a_ch_order', compareRoots: compareRecords(account, lookup) });
     const accChildren = account.attributes.find((a) => a.key === 'Children')!;
     const lines = (nodes: TreeNode[], depth = 0): string[] =>
-      nodes.flatMap((n) => [`${'- '.repeat(depth + 1)}${n.link ? renderListItem(accChildren, n.link, lookup) : renderRecord(account, n.record, lookup)}`, ...lines(n.children, depth + 1)]);
+      nodes.flatMap((n) => [
+        `${'- '.repeat(depth + 1)}${n.link ? renderListItem(accChildren, n.link, lookup) : renderRecord(account, n.record, lookup)}`,
+        ...lines(n.children, depth + 1),
+      ]);
     expect(lines(roots)).toEqual([
       '- Net income (NI)',
       '- - (+) Operating result (EBIT)',
@@ -324,7 +366,13 @@ describe('allowing circular references (Workflow Status: a directed graph)', () 
     ...status,
     attributes: status.attributes.map((a) =>
       a.id === transitions.id
-        ? { ...a, list: { ...a.list!, fields: a.list!.fields.map((f) => (f.key === 'To_Status' ? { ...f, reference: { ...f.reference!, allowCycles: allow || undefined } } : f)) } }
+        ? {
+            ...a,
+            list: {
+              ...a.list!,
+              fields: a.list!.fields.map((f) => (f.key === 'To_Status' ? { ...f, reference: { ...f.reference!, allowCycles: allow || undefined } } : f)),
+            },
+          }
         : a,
     ),
   });
@@ -365,8 +413,23 @@ describe('allowing circular references (Workflow Status: a directed graph)', () 
 });
 
 describe('plain self-references (e.g. a Parent field)', () => {
-  const parent = { ...entity.attributes[0], id: 'att_parent', key: 'Parent', label: 'Parent', dataType: 'reference' as const, isKey: false, unique: false, required: false, order: 9, constraints: {}, reference: { targetDimensionId: 'dim_entity' } };
-  const withParent = (allowCycles?: boolean): Dimension => ({ ...entity, attributes: [...entity.attributes, { ...parent, reference: { ...parent.reference, allowCycles } }] });
+  const parent = {
+    ...entity.attributes[0],
+    id: 'att_parent',
+    key: 'Parent',
+    label: 'Parent',
+    dataType: 'reference' as const,
+    isKey: false,
+    unique: false,
+    required: false,
+    order: 9,
+    constraints: {},
+    reference: { targetDimensionId: 'dim_entity' },
+  };
+  const withParent = (allowCycles?: boolean): Dimension => ({
+    ...entity,
+    attributes: [...entity.attributes, { ...parent, reference: { ...parent.reference, allowCycles } }],
+  });
   const dataWith = (dim: Dimension, parents: Record<string, string>): AppData => ({
     dimensions: data.dimensions.map((d) => (d.id === dim.id ? dim : d)),
     records: data.records.map((r) => (parents[r.id] ? { ...r, values: { ...r.values, att_parent: parents[r.id] } } : r)),
