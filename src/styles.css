@@ -347,3 +347,13 @@ td .conflict { color: var(--warn); background: var(--warn-bg); border-radius: 4p
   .topbar .user-name { max-width: 6rem; }
   .brand { display: none; }
 }
+
+/* error notices (Notices.tsx) and the crash screen (ErrorBoundary.tsx) */
+.notices { position: fixed; right: 1rem; bottom: 1rem; z-index: 100; display: flex; flex-direction: column; gap: 0.5rem; max-width: min(28rem, calc(100vw - 2rem)); }
+.notice { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.6rem 0.6rem 0.6rem 0.9rem; border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); font-size: 0.9rem; }
+.notice.error { background: var(--err-bg); color: var(--danger); border: 1px solid currentColor; }
+.notice-text { flex: 1; overflow-wrap: anywhere; }
+.notice button.icon { border: none; background: none; color: inherit; font-size: 1.1rem; padding: 0 0.3rem; }
+.crash { max-width: 40rem; margin: 3rem auto; padding: 0 1.5rem; }
+.crash-message { font-family: ui-monospace, monospace; background: var(--err-bg); color: var(--danger); padding: 0.6rem 0.8rem; border-radius: var(--radius); overflow-wrap: anywhere; }
+.crash-actions { display: flex; gap: 1rem; align-items: center; }

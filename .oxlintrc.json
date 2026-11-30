@@ -11,7 +11,7 @@
     // 3 known spots sync state from the URL / storage in an effect; worth revisiting, not blocking
     "react/set-state-in-effect": "warn",
 
-    // promises must be awaited or marked `void`
+    // promises must be awaited or marked `void`; unhandled failures are shown by Notices.tsx
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": ["error", { "checksVoidReturn": { "attributes": false } }],
     "typescript/await-thenable": "error",

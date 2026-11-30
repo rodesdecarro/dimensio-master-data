@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { Navigate, NavLink, Route, Routes } from 'react-router-dom';
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { NavArrows } from './components/NavArrows';
 import { RequirePermission } from './components/RequirePermission';
 import { UserMenu } from './components/UserMenu';
@@ -15,6 +16,7 @@ import { useStore } from './state/store';
 export function App() {
   const store = useStore();
   const { can } = store;
+  const { pathname } = useLocation();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const exportJson = () => {
@@ -88,45 +90,48 @@ export function App() {
           />
         </div>
       </header>
-      <Routes>
-        <Route path="/" element={<Navigate to="/data" replace />} />
-        <Route path="/data" element={<MaintenancePage />} />
-        <Route path="/data/:dimId" element={<MaintenancePage />} />
-        <Route path="/hierarchy" element={<HierarchyPage />} />
-        <Route
-          path="/log"
-          element={
-            <RequirePermission permission="viewLog">
-              <LogPage />
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/config"
-          element={
-            <RequirePermission permission="configure">
-              <ConfigPage />
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/config/:dimId"
-          element={
-            <RequirePermission permission="configure">
-              <ConfigPage />
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/users"
-          element={
-            <RequirePermission permission="manageUsers">
-              <UsersPage />
-            </RequirePermission>
-          }
-        />
-        <Route path="*" element={<Navigate to="/data" replace />} />
-      </Routes>
+      {/* a crash shows an error screen for this page only; navigating elsewhere starts fresh */}
+      <ErrorBoundary key={pathname}>
+        <Routes>
+          <Route path="/" element={<Navigate to="/data" replace />} />
+          <Route path="/data" element={<MaintenancePage />} />
+          <Route path="/data/:dimId" element={<MaintenancePage />} />
+          <Route path="/hierarchy" element={<HierarchyPage />} />
+          <Route
+            path="/log"
+            element={
+              <RequirePermission permission="viewLog">
+                <LogPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/config"
+            element={
+              <RequirePermission permission="configure">
+                <ConfigPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/config/:dimId"
+            element={
+              <RequirePermission permission="configure">
+                <ConfigPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/users"
+            element={
+              <RequirePermission permission="manageUsers">
+                <UsersPage />
+              </RequirePermission>
+            }
+          />
+          <Route path="*" element={<Navigate to="/data" replace />} />
+        </Routes>
+      </ErrorBoundary>
     </div>
   );
 }

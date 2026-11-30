@@ -37,6 +37,7 @@ src/components/ shared UI (SearchSelect, UserMenu, RequirePermission, ConfigLink
 - **Build attributes with `attribute({...})`** (defaults: label = key; a key is required + unique). Use `deepEqual`, not `JSON.stringify` comparisons.
 - **Adding an Attribute property:** update `types.ts`, the checks in `integrity.ts`, the log summary in `audit.ts` (`ATTRIBUTE_PROPS` / `describeDimensionChange`) and `AttributeEditor.tsx`. Presentation-only settings go in the card's DISPLAY strip; settings that change the data don't.
 - **Adding a data type:** `DATA_TYPES` and `validateValue`, `FieldInput`, `filterKind` / `matchesFilter`, `formatValueRich`, `TYPE_LABELS` in `AttributeEditor`.
+- **Errors are never swallowed.** Await promises or mark them `void`; a failure nobody catches is shown to the user as a notice (`components/Notices.tsx`, installed in `main.tsx`). Catch an error only to show it better yourself (e.g. inline, like the Users screen). Rendering crashes show an error screen (`ErrorBoundary`, one per page plus one around the app).
 - **Permissions:** roles live in `domain/users.ts` (`ROLE_INFO`). The UI hides what a user can't do (`store.can`, `RequirePermission`, `ConfigLink`), but the repository check is the one that counts.
 - **Tests:** unit tests use `testFixture.ts`, never the demo seed, so the demo can change freely. `seed.test.ts` checks the demo's integrity; update it when the demo changes.
 
