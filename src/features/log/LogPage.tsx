@@ -48,10 +48,7 @@ export function LogPage() {
     <div className="page">
       <main className="content">
         <div className="toolbar">
-          <div>
-            <h1>Log</h1>
-            <p className="muted">Every change to data and configuration, with who made it and when.</p>
-          </div>
+          <h1>Log</h1>
         </div>
 
         <section className="card log-filters">
@@ -106,7 +103,7 @@ export function LogPage() {
         </section>
 
         {log.length === 0 ? (
-          <p className="empty">Nothing logged yet. Changes you make from now on will appear here.</p>
+          <p className="empty">No changes yet.</p>
         ) : (
           <div className="table-wrap">
             <table className="grid log-table">
@@ -150,17 +147,19 @@ export function LogPage() {
             </table>
           </div>
         )}
-        <p className="muted small">
-          {filtered.length === log.length ? `${log.length} entries` : `${filtered.length} of ${log.length} entries`}
-          {filtered.length > limit && (
-            <>
-              {' · '}
-              <button className="link" onClick={() => setLimit((l) => l + PAGE)}>
-                Show more
-              </button>
-            </>
-          )}
-        </p>
+        {log.length > 0 && (
+          <p className="muted small">
+            {filtered.length === log.length ? `${log.length} entries` : `${filtered.length} of ${log.length} entries`}
+            {filtered.length > limit && (
+              <>
+                {' · '}
+                <button className="link" onClick={() => setLimit((l) => l + PAGE)}>
+                  Show more
+                </button>
+              </>
+            )}
+          </p>
+        )}
       </main>
     </div>
   );

@@ -18,7 +18,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {/* last resort: errors outside a page (header, store) still show an error screen */}
     <ErrorBoundary>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <StoreProvider repo={repository}>
           <App />
         </StoreProvider>

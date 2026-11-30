@@ -30,13 +30,11 @@ export function ItemFieldsSection({ attr, fields, draft, setList, onAddField, ch
     <div className="item-fields">
       <div className="item-fields-head">
         <strong>Item fields</strong>
-        <span className="muted small">
-          The columns of each item, e.g. a Reference to another record plus Order or Multiplier; or just an Email.
-          {selfRefs.length > 0 &&
-            (selfRefs.some((f) => f.reference?.allowCycles)
-              ? ' A reference field points to this dimension and allows circular references, so the list can form a graph with loops.'
-              : " A reference field points to this dimension, so the list forms a hierarchy: a record can't contain itself, directly or indirectly.")}
-        </span>
+        {selfRefs.length > 0 && (
+          <span className="muted small">
+            {selfRefs.some((f) => f.reference?.allowCycles) ? 'Forms a graph: loops are allowed.' : 'Forms a hierarchy: no record can contain itself.'}
+          </span>
+        )}
       </div>
       {children}
       <div className="item-fields-foot">

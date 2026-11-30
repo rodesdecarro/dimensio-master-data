@@ -5,7 +5,7 @@ import type { User } from '../domain/users';
  * and the choice is remembered in this browser. Replace this with the identity from your auth provider (and have
  * the backend take it from its session, not from the client) when authentication is added.
  */
-const SESSION_KEY = 'masterdata.session.v1';
+const SESSION_KEY = 'dimensio.session.v1';
 
 export function sessionUserId(): string | null {
   return localStorage.getItem(SESSION_KEY);

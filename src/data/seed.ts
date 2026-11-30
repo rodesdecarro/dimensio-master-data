@@ -240,8 +240,7 @@ export const seedData: AppData = {
       id: 'dim_entity',
       key: 'Entity',
       label: 'Entity',
-      description:
-        'Altora group entities. Children holds three alternate hierarchies that share the profit centers: Total Company (Segment) → GBU → BU → profit center; Total Company (Geo) → country → country segment → profit center; Total Company (Legal) → company code → profit center. Country and Currency are inherited down these hierarchies and only set where they change.',
+      description: 'Legal and management entities of the group, in segment, geographic and legal hierarchies.',
       displayTemplate: '{Name} [color=gray]({ID})[/color][color=red]{IF(Active, "", " inactive")}[/color]',
       sortBy: 'att_ent_id',
       attributes: [
@@ -277,7 +276,7 @@ export const seedData: AppData = {
       id: 'dim_entity_type',
       key: 'EntityType',
       label: 'Entity Type',
-      description: 'Level of an entity in its hierarchy. Only profit centers take data input; everything else is a total.',
+      description: 'Level of an entity in its hierarchy.',
       displayTemplate: '{Name}',
       sortBy: 'att_et_order',
       attributes: [
@@ -291,7 +290,7 @@ export const seedData: AppData = {
       id: 'dim_entity_class',
       key: 'EntityClass',
       label: 'Entity Class',
-      description: 'What a profit center does: market, factory, vet clinics or a corporate function.',
+      description: 'What a profit center does.',
       displayTemplate: '{Name}',
       sortBy: 'att_ecl_code',
       attributes: [codeAttr('att_ecl_code', 1, 10, '[A-Z]+'), nameAttr('att_ecl_name', 2)],
@@ -300,7 +299,7 @@ export const seedData: AppData = {
       id: 'dim_segment',
       key: 'Segment',
       label: 'Segment',
-      description: 'Business segments; each is a global business unit in the Entity segment hierarchy.',
+      description: 'Business segments of the group.',
       displayTemplate: '{Name}',
       sortBy: 'att_seg_order',
       attributes: [
@@ -313,7 +312,7 @@ export const seedData: AppData = {
       id: 'dim_country',
       key: 'Country',
       label: 'Country',
-      description: 'ISO 3166 countries with their region and local currency.',
+      description: 'Countries with their region and local currency.',
       displayTemplate: '{Name} [color=gray]({Code})[/color]',
       sortBy: 'att_cty_name',
       attributes: [
@@ -327,7 +326,7 @@ export const seedData: AppData = {
       id: 'dim_region',
       key: 'Region',
       label: 'Region',
-      description: 'Geographic regions that group countries.',
+      description: 'Geographic regions.',
       displayTemplate: '{Name}',
       sortBy: 'att_reg_code',
       attributes: [codeAttr('att_reg_code', 1, 10, '[A-Z]+'), nameAttr('att_reg_name', 2)],
@@ -336,7 +335,7 @@ export const seedData: AppData = {
       id: 'dim_currency',
       key: 'Currency',
       label: 'Currency',
-      description: 'ISO 4217 currencies.',
+      description: 'Currencies (ISO 4217).',
       displayTemplate: '{Code} [color=gray]{Name}[/color]',
       sortBy: 'att_cur_code',
       attributes: [
@@ -350,7 +349,7 @@ export const seedData: AppData = {
       id: 'dim_status',
       key: 'WorkflowStatus',
       label: 'Workflow Status',
-      description: 'Document approval workflow. "Transitions" is a directed graph: going back (e.g. Rework → Draft) is allowed, so loops are valid.',
+      description: 'Statuses of the document approval workflow.',
       displayTemplate: '{Name} [color=gray]({Code})[/color]',
       sortBy: 'att_ws_step',
       attributes: [
@@ -388,7 +387,7 @@ export const seedData: AppData = {
       id: 'dim_account',
       key: 'Account',
       label: 'Account',
-      description: 'Chart of accounts. "Children" defines how each account is calculated from others.',
+      description: 'Chart of accounts and how each total is calculated.',
       displayTemplate: '{Name} [color=gray]({Code})[/color]',
       sortBy: 'att_a_code',
       attributes: [

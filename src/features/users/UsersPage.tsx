@@ -12,10 +12,7 @@ export function UsersPage() {
     <div className="page">
       <main className="content users-page">
         <div className="toolbar">
-          <div>
-            <h1>Users</h1>
-            <p className="muted">Who can use the app and what they may do. Until there is a login, switch between users with the menu at the top right.</p>
-          </div>
+          <h1>Users</h1>
         </div>
 
         <section className="card role-legend">
@@ -43,7 +40,7 @@ export function UsersPage() {
             </tbody>
           </table>
         </div>
-        <p className="muted small">{store.users.length} user(s). Deleting a user keeps their name in the Log.</p>
+        <p className="muted small">{store.users.length} user(s)</p>
       </main>
     </div>
   );

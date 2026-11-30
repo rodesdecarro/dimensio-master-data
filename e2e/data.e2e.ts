@@ -20,7 +20,7 @@ test('export, change, import the export: the change is undone', async ({ page },
   await page.getByRole('button', { name: 'Export JSON' }).click();
   const file = testInfo.outputPath('export.json');
   await (await download).saveAs(file);
-  expect((await download).suggestedFilename()).toMatch(/^masterdata-\d{4}-\d{2}-\d{2}\.json$/);
+  expect((await download).suggestedFilename()).toMatch(/^dimensio-\d{4}-\d{2}-\d{2}\.json$/);
 
   await renameRevenue(page, 'Changed revenue');
 

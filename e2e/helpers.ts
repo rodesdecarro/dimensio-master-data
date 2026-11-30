@@ -15,7 +15,7 @@ export async function signInAs(page: Page, user: keyof typeof USERS) {
   await page.addInitScript((id) => {
     if (sessionStorage.getItem('e2e-signed-in')) return;
     sessionStorage.setItem('e2e-signed-in', '1');
-    localStorage.setItem('masterdata.session.v1', id);
+    localStorage.setItem('dimensio.session.v1', id);
   }, USERS[user].id);
 }
 

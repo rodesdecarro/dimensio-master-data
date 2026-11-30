@@ -7,13 +7,13 @@ test('a change the repository refuses shows a notice instead of failing silently
 
   // the editor loses the right to edit while the page is open (the UI still shows the buttons)
   await page.evaluate(() => {
-    const users = JSON.parse(localStorage.getItem('masterdata.users.v1') ?? 'null') ?? [
+    const users = JSON.parse(localStorage.getItem('dimensio.users.v1') ?? 'null') ?? [
       { id: 'default', name: 'Default user', role: 'admin' },
       { id: 'demo_editor', name: 'Data editor', role: 'editor' },
       { id: 'demo_viewer', name: 'Read-only user', role: 'viewer' },
     ];
     const demoted = users.map((u: { id: string; role: string }) => (u.id === 'demo_editor' ? { ...u, role: 'viewer' } : u));
-    localStorage.setItem('masterdata.users.v1', JSON.stringify(demoted));
+    localStorage.setItem('dimensio.users.v1', JSON.stringify(demoted));
   });
 
   acceptNextDialog(page);
@@ -31,9 +31,9 @@ test('a page that crashes shows an error screen, and the header keeps working', 
   await page.goto('/data/dim_account');
   // corrupt the stored configuration: Account loses its attributes list
   await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('masterdata.v1')!);
+    const data = JSON.parse(localStorage.getItem('dimensio.v1')!);
     data.dimensions.find((d: { id: string }) => d.id === 'dim_account').attributes = null;
-    localStorage.setItem('masterdata.v1', JSON.stringify(data));
+    localStorage.setItem('dimensio.v1', JSON.stringify(data));
   });
   await page.reload();
 

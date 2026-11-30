@@ -4,9 +4,9 @@ import { deepEqual, normalizeValues, type AppData, type DataRecord, type Dimensi
 import type { MasterDataRepository } from './repository';
 import { seedData } from './seed';
 
-const STORAGE_KEY = 'masterdata.v1';
-const LOG_KEY = 'masterdata.log.v1';
-const USERS_KEY = 'masterdata.users.v1';
+const STORAGE_KEY = 'dimensio.v1';
+const LOG_KEY = 'dimensio.log.v1';
+const USERS_KEY = 'dimensio.users.v1';
 /** localStorage holds ~5 MB; keep the newest entries only. A real backend would keep everything. */
 const MAX_LOG_ENTRIES = 5000;
 

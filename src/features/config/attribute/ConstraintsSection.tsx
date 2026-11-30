@@ -44,8 +44,6 @@ export function ConstraintsSection({ attr, set, draft }: { attr: Attribute; set:
           </label>
         </>
       )}
-      {attr.dataType === 'boolean' && <span className="muted small">No constraints for Yes / No.</span>}
-      {attr.dataType === 'list' && <span className="muted small grow-text">A small table stored on each record. Define its columns below.</span>}
       {attr.dataType === 'reference' && attr.reference && <ReferenceSettings reference={attr.reference} set={set} draft={draft} />}
     </div>
   );

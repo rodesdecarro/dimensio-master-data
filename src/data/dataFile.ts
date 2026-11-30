@@ -1,11 +1,11 @@
 import type { AppData } from '../domain/types';
 
-/** Saves the data as a JSON file named masterdata-YYYY-MM-DD.json (Export JSON). */
+/** Saves the data as a JSON file named dimensio-YYYY-MM-DD.json (Export JSON). */
 export function downloadJson(data: AppData) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `masterdata-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `dimensio-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
 }

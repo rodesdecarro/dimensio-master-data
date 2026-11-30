@@ -6,8 +6,7 @@ import { ConfigLink } from '../../components/ConfigLink';
 import { RichText } from '../../components/RichText';
 import { SearchSelect } from '../../components/SearchSelect';
 import type { Lookup } from '../../domain/dataIndex';
-import { compareRecords, displayTemplateOf, plainText, recordName, renderListItemRich, renderRecord, renderRecordRich } from '../../domain/template';
-import { listFields } from '../../domain/types';
+import { compareRecords, plainText, recordName, renderListItemRich, renderRecord, renderRecordRich } from '../../domain/template';
 import { useStore } from '../../state/store';
 
 /**
@@ -98,8 +97,6 @@ export function HierarchyPage() {
     );
 
   const label = (n: TreeNode) => (n.link ? renderListItemRich(h.list, n.link, lookup) : renderRecordRich(dim, n.record, lookup));
-  const orderField = listFields(h.list).find((f) => f.id === h.list.list?.sortBy);
-  const rootOrder = dim.attributes.find((a) => a.id === dim.sortBy);
   const name = (id: string) => recordName(id, lookup);
   const cycles = findCycles(roots);
   const loopsAllowed = !!h.field.reference?.allowCycles; // configured on the reference field: loops are valid data (graph)
@@ -193,15 +190,11 @@ export function HierarchyPage() {
             Top node
             <SearchSelect options={topOptions} value={top?.id ?? null} onChange={(id) => focus(id)} placeholder="All (full hierarchy)" clearable />
           </label>
-          <div className="hierarchy-config muted small">
-            <div>
-              Top level: <code>{displayTemplateOf(dim) || '—'}</code>, ordered by {rootOrder?.label ?? 'display text'}
-            </div>
-            <div>
-              Children: <code>{h.list.list?.displayTemplate?.trim() || 'all fields'}</code>, ordered by {orderField?.label ?? 'entry order'}
-            </div>
-            {can('configure') && <Link to={`/config/${dim.id}`}>Change in Configuration</Link>}
-          </div>
+          {can('configure') && (
+            <Link to={`/config/${dim.id}`} className="hierarchy-config small">
+              Change in Configuration
+            </Link>
+          )}
         </section>
 
         {top && (
@@ -251,9 +244,8 @@ export function HierarchyPage() {
         <section className="card tree-card">{roots.length ? renderNodes(roots) : <p className="muted">No {dim.label} records yet.</p>}</section>
         <p className="muted small">
           {top
-            ? `${countNodes(roots)} node(s) from ${renderRecord(dim, top, lookup)} down.`
-            : `${lookup.recordsOf(dim.id).length} record(s), ${roots.length} at the top level.`}{' '}
-          A record with several parents appears under each.
+            ? `${countNodes(roots)} node(s) from ${renderRecord(dim, top, lookup)} down`
+            : `${lookup.recordsOf(dim.id).length} record(s), ${roots.length} at the top level`}
         </p>
         <RecordDialog dimension={dim} state={dialog} onChange={setDialog} />
       </main>

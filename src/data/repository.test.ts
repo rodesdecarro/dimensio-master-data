@@ -25,7 +25,7 @@ describe('audit log (LocalStorageRepository)', () => {
   let repo: LocalStorageRepository;
   beforeEach(() => {
     mem.clear();
-    mem.set('masterdata.v1', JSON.stringify(seedData)); // start from the test fixture, not the demo data
+    mem.set('dimensio.v1', JSON.stringify(seedData)); // start from the test fixture, not the demo data
     repo = new LocalStorageRepository();
   });
 
@@ -117,7 +117,7 @@ describe('users and permissions (LocalStorageRepository)', () => {
   const newRecord = { id: 'rec_x', dimensionId: 'dim_entity_category', values: { att_ec_id: 9, att_ec_alias: 'X' }, createdAt: '', updatedAt: '' };
   beforeEach(() => {
     mem.clear();
-    mem.set('masterdata.v1', JSON.stringify(seedData));
+    mem.set('dimensio.v1', JSON.stringify(seedData));
     repo = new LocalStorageRepository();
   });
 
@@ -169,22 +169,22 @@ describe('a change and its log entry are written together', () => {
   beforeEach(() => {
     mem.clear();
     failWrites.clear();
-    mem.set('masterdata.v1', JSON.stringify(seedData));
+    mem.set('dimensio.v1', JSON.stringify(seedData));
   });
 
   it('if the log entry cannot be written, the data change is undone', async () => {
     const repo = new LocalStorageRepository();
-    const before = mem.get('masterdata.v1');
-    failWrites.add('masterdata.log.v1');
+    const before = mem.get('dimensio.v1');
+    failWrites.add('dimensio.log.v1');
     const rec = { id: 'rec_x', dimensionId: 'dim_entity_category', values: { att_ec_id: 9, att_ec_alias: 'X' }, createdAt: '', updatedAt: '' };
     await expect(repo.saveRecord(rec, ctx)).rejects.toThrow('QuotaExceededError');
-    expect(mem.get('masterdata.v1')).toBe(before);
+    expect(mem.get('dimensio.v1')).toBe(before);
     expect((await repo.loadAll()).records.some((r) => r.id === 'rec_x')).toBe(false);
   });
 
   it('the same for users', async () => {
     const repo = new LocalStorageRepository();
-    failWrites.add('masterdata.log.v1');
+    failWrites.add('dimensio.log.v1');
     await expect(repo.saveUser({ id: 'u1', name: 'Ana', role: 'viewer' }, ctx)).rejects.toThrow('QuotaExceededError');
     expect((await repo.loadUsers()).some((u) => u.id === 'u1')).toBe(false);
   });

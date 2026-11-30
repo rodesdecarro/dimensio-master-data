@@ -42,11 +42,6 @@ export function InheritSection({ attr, set, draft }: { attr: Attribute; set: Set
           {attr.inherit && !hierarchies.some((h) => hierarchyId(h) === value) && <option value={value}>⚠ hierarchy no longer exists</option>}
         </select>
       </label>
-      {attr.inherit && (
-        <span className="muted small grow-text">
-          Records without their own value take it from their parents; a value set on a record overrides it. Parents that disagree are shown as a conflict.
-        </span>
-      )}
     </div>
   );
 }

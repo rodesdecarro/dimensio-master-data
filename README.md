@@ -1,4 +1,4 @@
-# Master Data
+# Dimensio
 
 A metadata-driven app for maintaining master data. Dimensions (such as Entity or Entity Category) are defined in **Configuration**. Their records are then edited in **Maintenance**, using forms and grids that are generated from that configuration.
 
@@ -16,6 +16,15 @@ npm run build
 On Windows, `server.bat start|stop|restart|status` controls the dev server
 (double-click it to toggle: starts it if stopped, stops it if running).
 
+## Demo
+
+The demo data (the fictional *Altora* group) is loaded on first start. Every visitor gets their own copy in their browser:
+changes stay on that machine, and **Reset demo** restores the original. There is no login: the user menu in the header
+switches between users and roles.
+
+Each push to `main` is published to GitHub Pages by [.github/workflows/deploy.yml](.github/workflows/deploy.yml)
+(one-time setup: Settings → Pages → Source: "GitHub Actions").
+
 ## Structure
 
 ```
@@ -29,7 +38,7 @@ src/
     users/       user maintenance (admins)
 ```
 
-Data is stored in the browser's localStorage (key `masterdata.v1`). Use **Export/Import JSON** to back it up or move it to another browser, and **Reset demo** to restore the seed.
+Data is stored in the browser's localStorage (key `dimensio.v1`). Use **Export/Import JSON** to back it up or move it to another browser, and **Reset demo** to restore the seed.
 
 An attribute can **inherit** down a hierarchy ("Inherit from" in Configuration): only overrides are stored, and the effective value is computed in [src/domain/inheritance.ts](src/domain/inheritance.ts). When parents disagree, no value is picked and the record shows a conflict. A backend must apply the same rules.
 

@@ -157,14 +157,9 @@ export function DimensionEditor({ original }: { original?: Dimension }) {
                 <input value={draft.description} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} />
               </label>
             </div>
-            {original && <p className="muted small">{recordCount} record(s) exist. Changes must keep them valid.</p>}
           </section>
 
           <h2>Display</h2>
-          <p className="muted small">
-            How {draft.label || 'this dimension'}'s records are shown and ordered everywhere: in references from other dimensions, pickers, the hierarchy and
-            record titles.
-          </p>
           <section className="card dim-display">
             <label className="mini">
               Order by
@@ -190,7 +185,6 @@ export function DimensionEditor({ original }: { original?: Dimension }) {
           </section>
 
           <h2>Attributes</h2>
-          <p className="muted small">The order below is the order of fields in the maintenance form and of columns in the grid.</p>
           {attrs.map((a, i) => (
             <AttributeEditor
               key={a.id}
@@ -212,7 +206,6 @@ export function DimensionEditor({ original }: { original?: Dimension }) {
 
         <aside className="editor-preview card">
           <h3>Form preview</h3>
-          <p className="muted small">Live preview of the maintenance form. Try values to test your constraints.</p>
           <RecordForm dimension={draft} />
         </aside>
       </div>

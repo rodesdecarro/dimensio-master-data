@@ -56,7 +56,13 @@ export function Header() {
   return (
     <header className="topbar">
       <NavArrows />
-      <span className="brand">Master Data</span>
+      <NavLink to="/data" className="brand" aria-label="Dimensio home">
+        <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden>
+          <rect width="32" height="32" rx="8" />
+          <path d="M16 6.5 25 11.25v9.5L16 25.5 7 20.75v-9.5zM7 11.25 16 16l9-4.75M16 16v9.5" />
+        </svg>
+        Dimensio
+      </NavLink>
       <nav className="topbar-tabs">{tabs}</nav>
       <div className="topbar-actions">
         <UserMenu />

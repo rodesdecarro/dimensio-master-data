@@ -1,5 +1,5 @@
 @echo off
-rem MasterData dev server control.
+rem Dimensio dev server control.
 rem   server.bat start    start the dev server (own window) and open the browser
 rem   server.bat stop     stop the dev server
 rem   server.bat restart  stop, then start
@@ -36,13 +36,13 @@ if not exist node_modules (
   call npm install || exit /b 1
 )
 echo Starting dev server...
-start "MasterData dev server" /min cmd /c "npm run dev -- --port %PORT% --strictPort"
+start "Dimensio dev server" /min cmd /c "npm run dev -- --port %PORT% --strictPort"
 for /l %%i in (1,1,30) do (
   call :pid
   if defined PID goto started
   ping -n 2 127.0.0.1 >nul
 )
-echo Server did not start within 30 seconds. Check the "MasterData dev server" window.
+echo Server did not start within 30 seconds. Check the "Dimensio dev server" window.
 exit /b 1
 :started
 echo Running at %URL% ^(PID %PID%^).

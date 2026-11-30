@@ -28,12 +28,12 @@ export class ErrorBoundary extends Component<Props, { error: unknown }> {
       <div className="crash">
         <h1>Something went wrong on this page</h1>
         <p className="crash-message">{errorMessage(this.state.error)}</p>
-        <p className="muted">Showing a page doesn't change data, so what you saved before is unaffected. Try again, or go back to Maintenance.</p>
+        <p className="muted">Your saved data is unaffected.</p>
         <div className="crash-actions">
           <button type="button" className="primary" onClick={() => this.setState({ error: null })}>
             Try again
           </button>
-          <a href={this.props.homeHref ?? '/data'}>Back to Maintenance</a>
+          <a href={this.props.homeHref ?? `${import.meta.env.BASE_URL}data`}>Back to Maintenance</a>
         </div>
       </div>
     );

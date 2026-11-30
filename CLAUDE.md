@@ -1,6 +1,6 @@
-# MasterData: notes for agents
+# Dimensio: notes for agents
 
-A metadata-driven master data app. Admins define **dimensions** (e.g. Entity, Account) and their **attributes** in Configuration; records are edited in Maintenance with forms and grids generated from that configuration. React 19 + TypeScript + Vite + react-router. There is no backend yet: data lives in localStorage behind a repository interface that a real backend will replace. README.md has the user-facing overview.
+Dimensio is a metadata-driven master data app. Admins define **dimensions** (e.g. Entity, Account) and their **attributes** in Configuration; records are edited in Maintenance with forms and grids generated from that configuration. React 19 + TypeScript + Vite + react-router. There is no backend yet: data lives in localStorage behind a repository interface that a real backend will replace. README.md has the user-facing overview.
 
 ## Commands
 
@@ -45,6 +45,7 @@ src/App.tsx     layout and routes only
 - **Adding a data type:** `DATA_TYPES` and `validateValue`, `FieldInput`, `filterKind` / `matchesFilter`, `formatValueRich`, `TYPE_LABELS` in `features/config/attribute/shared.ts`.
 - **Errors are never swallowed.** Await promises or mark them `void`; a failure nobody catches is shown to the user as a notice (`components/Notices.tsx`, installed in `main.tsx`). Catch an error only to show it better yourself (e.g. inline, like the Users screen). Rendering crashes show an error screen (`ErrorBoundary`, one per page plus one around the app).
 - **Permissions:** roles live in `domain/users.ts` (`ROLE_INFO`). The UI hides what a user can't do (`store.can`, `RequirePermission`, `ConfigLink`), but the repository check is the one that counts.
+- **Look and feel:** colours, radii and shadows come from the tokens at the top of `styles.css` (no raw hex values in rules). Keep screens free of explanatory prose: a page has a title, its controls and short counts; put help in a `title` tooltip or the README instead.
 - **Tests:** start a bug fix with a failing test. Build its scenario with `src/test/builders.ts` (`dimension`, `text`/`ref`/`list`/`children`, `record`, `dataset`; values are written by key); use `testFixture.ts` when you need the bigger realistic data. Never use the demo seed in unit tests, so the demo can change freely. `seed.test.ts` checks the demo's integrity; update it when the demo changes.
 
 ## Deliberate behaviour (don't "fix" it)
@@ -59,8 +60,10 @@ src/App.tsx     layout and routes only
 ## Working on Windows
 
 - The shell can be Git Bash or PowerShell; use the syntax of the one you call.
+- Run `npm test` / `npm run check` from PowerShell: under Git Bash, Vitest fails every file with "Cannot read properties of undefined (reading 'config')" (the code is fine).
 - Vite watches files by polling (`vite.config.ts`) because the native watcher missed quick successive writes. If the browser shows an error that doesn't match the source, restart the dev server.
 
 ## Git
 
-GitHub: `rodesdecarro/MasterData`, branch `main`. Commit or push only when asked; run `npm run check` first.
+GitHub: `rodesdecarro/dimensio-master-data` (public), branch `main`. Commit or push only when asked; run `npm run check` first.
+Each push to `main` deploys to GitHub Pages (`.github/workflows/deploy.yml`, built with `BASE_PATH=/dimensio-master-data/`). Routes and links must work under that base path: use react-router links, and `import.meta.env.BASE_URL` for plain URLs.
