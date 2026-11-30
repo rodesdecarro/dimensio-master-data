@@ -1,0 +1,143 @@
+import type { Lookup } from './dataIndex';
+import { plainText, renameTemplateFields, renderTemplateNodes, templateFields, type FieldResolver, type Rich, type XValue } from './templateLang';
+import {
+  compareValues,
+  isEmpty,
+  listFields,
+  listItems,
+  sortedAttributes,
+  sortListItems,
+  type Attribute,
+  type DataRecord,
+  type Dimension,
+  type ListItem,
+  type Value,
+  type Values,
+} from './types';
+
+export type { Rich, Segment } from './templateLang';
+export { makeLookup, type Lookup } from './dataIndex';
+export { plainText } from './templateLang';
+
+const MAX_DEPTH = 3; // protects against reference cycles (A -> B -> A ...)
+
+/** Field keys used in a template, e.g. "{Alias} ({ID})" -> ["Alias", "ID"] (also inside formulas). */
+export const templateKeys = templateFields;
+
+/** Renames field keys inside a template's formulas in one pass, so swaps (A→B, B→A) work. */
+export const renameTemplateKeys = renameTemplateFields;
+
+/** Formula value of a field: numbers stay numbers, references bring their target's (formatted) display text. */
+function fieldValue(attr: Attribute, value: Value | undefined, lookup: Lookup, depth: number): XValue {
+  if (isEmpty(value)) return '';
+  switch (attr.dataType) {
+    case 'integer':
+    case 'decimal':
+      return typeof value === 'number' ? value : String(value);
+    case 'boolean':
+      return value === true;
+    case 'reference':
+    case 'list':
+      return { rich: formatValueRich(attr, value, lookup, depth) };
+    default:
+      return String(value);
+  }
+}
+
+/** Renders a template whose fields are `attrs`, against `values`, as styled segments. */
+export function renderTemplateRich(template: string, attrs: Attribute[], values: Values, lookup: Lookup, depth = 0): Rich {
+  const field: FieldResolver = (key) => {
+    const attr = attrs.find((a) => a.key === key);
+    return attr ? fieldValue(attr, values[attr.id], lookup, depth + 1) : undefined;
+  };
+  return renderTemplateNodes(template, field);
+}
+
+/** Same as renderTemplateRich, as plain text (for titles, options, search, the log). */
+export function renderTemplate(template: string, attrs: Attribute[], values: Values, lookup: Lookup, depth = 0): string {
+  return plainText(renderTemplateRich(template, attrs, values, lookup, depth));
+}
+
+/** Sensible default template for a dimension, e.g. "{Alias} ({ID})". */
+export function suggestTemplate(dim: Dimension): string {
+  const attrs = sortedAttributes(dim);
+  const key = attrs.find((a) => a.isKey);
+  const text = attrs.find((a) => a.dataType === 'string' && !a.isKey);
+  if (key && text) return `{${text.key}} ({${key.key}})`;
+  const first = key ?? text ?? attrs[0];
+  return first ? `{${first.key}}` : '';
+}
+
+/** The dimension's display template, or a suggested one while none is configured. */
+export function displayTemplateOf(dim: Dimension): string {
+  return dim.displayTemplate?.trim() || suggestTemplate(dim);
+}
+
+/** How a record is shown everywhere (references, hierarchy, titles): the dimension's display template. */
+export function renderRecordRich(dim: Dimension, rec: DataRecord, lookup: Lookup, depth = 0): Rich {
+  return renderTemplateRich(displayTemplateOf(dim), dim.attributes, lookup.values(rec), lookup, depth);
+}
+export function renderRecord(dim: Dimension, rec: DataRecord, lookup: Lookup, depth = 0): string {
+  return plainText(renderRecordRich(dim, rec, lookup, depth));
+}
+
+/** Title of a record in dialogs, messages and the log. */
+export const recordTitle = renderRecord;
+
+/**
+ * How one item of a list is shown: the list's display template over its item fields
+ * (e.g. "{Multiplier} {Child_Account}"), or all fields except the order field joined by " · ".
+ */
+export function renderListItemRich(attr: Attribute, item: ListItem, lookup: Lookup, depth = 0): Rich {
+  const fields = listFields(attr);
+  const template = attr.list?.displayTemplate?.trim();
+  if (template) return renderTemplateRich(template, fields, item, lookup, depth);
+  const parts = fields.filter((f) => f.id !== attr.list?.sortBy).map((f) => formatValueRich(f, item[f.id], lookup, depth + 1)).filter((r) => plainText(r));
+  return parts.flatMap((r, i) => (i ? [{ text: ' · ' }, ...r] : r));
+}
+export function renderListItem(attr: Attribute, item: ListItem, lookup: Lookup, depth = 0): string {
+  return plainText(renderListItemRich(attr, item, lookup, depth));
+}
+
+/** Human-readable value with formatting (references and lists render their templates). */
+export function formatValueRich(attr: Attribute, value: Value | undefined, lookup: Lookup, depth = 0): Rich {
+  if (isEmpty(value)) return [];
+  switch (attr.dataType) {
+    case 'reference': {
+      const target = lookup.record(String(value));
+      const targetDim = attr.reference && lookup.dimension(attr.reference.targetDimensionId);
+      if (!target || !targetDim) return [{ text: `⚠ missing (${value})` }];
+      if (depth > MAX_DEPTH) return [{ text: target.id }];
+      return renderRecordRich(targetDim, target, lookup, depth);
+    }
+    case 'list':
+      return sortListItems(attr, listItems(value))
+        .map((item) => renderListItemRich(attr, item, lookup, depth))
+        .flatMap((r, i) => (i ? [{ text: ', ' }, ...r] : r));
+    case 'boolean':
+      return [{ text: value ? 'Yes' : 'No' }];
+    default:
+      return [{ text: String(value) }];
+  }
+}
+
+/** Human-readable value for grids, read-only views, search and the log (plain text). */
+export function formatValue(attr: Attribute, value: Value | undefined, lookup: Lookup, depth = 0): string {
+  return plainText(formatValueRich(attr, value, lookup, depth));
+}
+
+/**
+ * The dimension's record order (its "Order by" attribute; numbers numerically, everything else by displayed text),
+ * then by display text. Used for reference pickers, the grid's default order and hierarchy top-level nodes.
+ */
+export function compareRecords(dim: Dimension, lookup: Lookup): (a: DataRecord, b: DataRecord) => number {
+  const by = dim.attributes.find((a) => a.id === dim.sortBy);
+  const text = (r: DataRecord) => renderRecord(dim, r, lookup);
+  const byText = (a: DataRecord, b: DataRecord) => text(a).localeCompare(text(b), undefined, { numeric: true });
+  if (!by) return byText;
+  const key = (r: DataRecord): Value | undefined => {
+    const v = lookup.values(r)[by.id];
+    return typeof v === 'number' || isEmpty(v) ? v : formatValue(by, v, lookup);
+  };
+  return (a, b) => compareValues(key(a), key(b)) || byText(a, b);
+}

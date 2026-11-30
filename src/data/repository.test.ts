@@ -1,0 +1,155 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { describeDimensionChange, type ChangeContext } from '../domain/audit';
+import { prepareDimensionSave } from '../domain/integrity';
+import { LocalStorageRepository } from './localStorageRepository';
+import { testData as seedData } from './testFixture';
+
+// minimal in-memory localStorage for node
+const mem = new Map<string, string>();
+Object.assign(globalThis, {
+  localStorage: {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => void mem.set(k, v),
+    removeItem: (k: string) => void mem.delete(k),
+  },
+});
+
+const ctx: ChangeContext = { userId: 'default', userName: 'Default user', at: '2026-11-27T10:00:00.000Z' };
+
+describe('audit log (LocalStorageRepository)', () => {
+  let repo: LocalStorageRepository;
+  beforeEach(() => {
+    mem.clear();
+    mem.set('masterdata.v1', JSON.stringify(seedData)); // start from the test fixture, not the demo data
+    repo = new LocalStorageRepository();
+  });
+
+  it('logs record create, update (with before → after) and delete, with user and time', async () => {
+    const created = await repo.saveRecord(
+      { id: 'rec_new', dimensionId: 'dim_entity_category', values: { att_ec_id: 9, att_ec_alias: 'Joint venture' }, createdAt: '', updatedAt: '' },
+      ctx,
+    );
+    expect(created).toMatchObject({ createdBy: 'Default user', updatedBy: 'Default user', createdAt: ctx.at });
+
+    await repo.saveRecord({ ...created, values: { ...created.values, att_ec_alias: 'JV' } }, { ...ctx, at: '2026-11-27T11:00:00.000Z' });
+    await repo.deleteRecord('rec_new', { ...ctx, at: '2026-11-27T12:00:00.000Z' });
+
+    const log = await repo.loadLog();
+    expect(log.map((e) => [e.action, e.title, e.userName, e.at])).toEqual([
+      ['delete', 'JV (9)', 'Default user', '2026-11-27T12:00:00.000Z'],
+      ['update', 'JV (9)', 'Default user', '2026-11-27T11:00:00.000Z'],
+      ['create', 'Joint venture (9)', 'Default user', '2026-11-27T10:00:00.000Z'],
+    ]);
+    expect(log[1].changes.map((c) => [c.label, c.beforeText, c.afterText])).toEqual([['Alias', 'Joint venture', 'JV']]);
+    expect(log[0].changes.map((c) => c.beforeText)).toEqual(['9', 'JV']); // a delete keeps a snapshot of the values
+  });
+
+  it('renders references and lists as text in the snapshot', async () => {
+    const data = await repo.loadAll();
+    const lisbon = data.records.find((r) => r.id === 'rec_e_3')!;
+    await repo.saveRecord({ ...lisbon, values: { ...lisbon.values, att_e_cat: 'rec_ec_2' } }, ctx);
+    const [e] = await repo.loadLog();
+    expect(e.changes.map((c) => [c.beforeText, c.afterText])).toEqual([['Branch (3)', 'Operating company (2)']]);
+  });
+
+  it('logs nothing when a save changes nothing', async () => {
+    const data = await repo.loadAll();
+    const rec = data.records[0];
+    const saved = await repo.saveRecord({ ...rec }, ctx);
+    expect(saved.updatedAt).toBe(rec.updatedAt);
+    expect(await repo.loadLog()).toEqual([]);
+  });
+
+  it('logs configuration changes, including the display template following a key rename', async () => {
+    const data = await repo.loadAll();
+    const category = data.dimensions.find((d) => d.id === 'dim_entity_category')!;
+    const renamed = { ...category, attributes: category.attributes.map((a) => (a.key === 'Alias' ? { ...a, key: 'Name' } : a)) };
+    await repo.saveDimensions([prepareDimensionSave(renamed, data)], ctx);
+    const log = await repo.loadLog();
+    expect(log.map((e) => [e.target, e.action, e.title, e.notes])).toEqual([
+      ['dimension', 'update', 'Entity Category', ['Display template: {Alias} ({ID}) → {Name} ({ID})', 'Renamed key Alias → Name']],
+    ]);
+  });
+
+  it('logs dimension deletes and full replaces', async () => {
+    await repo.deleteDimension('dim_account', ctx);
+    await repo.replaceAll(structuredClone(seedData), ctx, 'Reset to demo data');
+    const log = await repo.loadLog();
+    expect(log.map((e) => [e.action, e.title])).toEqual([
+      ['replace', 'Reset to demo data'],
+      ['delete', 'Account'],
+    ]);
+    expect(log[1].notes[0]).toMatch(/9 record\(s\)/);
+  });
+});
+
+describe('describeDimensionChange', () => {
+  const entity = seedData.dimensions.find((d) => d.id === 'dim_entity')!;
+  it('summarises added, removed, changed and reordered attributes', () => {
+    const after = {
+      ...entity,
+      label: 'Legal entity',
+      attributes: [
+        ...entity.attributes.filter((a) => a.key !== 'Short_Alias').map((a) => (a.key === 'Alias' ? { ...a, required: false, order: 1 } : a.key === 'ID' ? { ...a, order: 2 } : a)),
+        { ...entity.attributes[0], id: 'att_new', key: 'Country', label: 'Country', dataType: 'string' as const, isKey: false, order: 9 },
+      ],
+    };
+    expect(describeDimensionChange(entity, after)).toEqual([
+      'Label: Entity → Legal entity',
+      'Changed Alias: required',
+      'Added attribute Country (string)',
+      'Removed attribute Short_Alias',
+      'Reordered attributes',
+    ]);
+  });
+});
+
+describe('users and permissions (LocalStorageRepository)', () => {
+  let repo: LocalStorageRepository;
+  const as = (userId: string): ChangeContext => ({ userId, userName: userId });
+  const newRecord = { id: 'rec_x', dimensionId: 'dim_entity_category', values: { att_ec_id: 9, att_ec_alias: 'X' }, createdAt: '', updatedAt: '' };
+  beforeEach(() => {
+    mem.clear();
+    mem.set('masterdata.v1', JSON.stringify(seedData));
+    repo = new LocalStorageRepository();
+  });
+
+  it('starts with an admin (the default user), an editor and a viewer', async () => {
+    expect((await repo.loadUsers()).map((u) => [u.id, u.role])).toEqual([['default', 'admin'], ['demo_editor', 'editor'], ['demo_viewer', 'viewer']]);
+  });
+
+  it('a viewer changes nothing; an editor changes records but not configuration; an admin does everything', async () => {
+    await expect(repo.saveRecord(newRecord, as('demo_viewer'))).rejects.toThrow(/Read-only user \(Viewer\) isn't allowed/);
+    await expect(repo.deleteRecord('rec_ec_1', as('demo_viewer'))).rejects.toThrow();
+    await repo.saveRecord(newRecord, as('demo_editor'));
+    await repo.deleteRecord('rec_x', as('demo_editor'));
+    const dim = (await repo.loadAll()).dimensions[0];
+    await expect(repo.saveDimensions([{ ...dim, label: 'Changed' }], as('demo_editor'))).rejects.toThrow(/Data editor \(Editor\)/);
+    await expect(repo.replaceAll(structuredClone(seedData), as('demo_editor'), 'x')).rejects.toThrow();
+    await expect(repo.saveUser({ id: 'u1', name: 'Eve', role: 'admin' }, as('demo_editor'))).rejects.toThrow();
+    await expect(repo.saveRecord(newRecord, as('nobody'))).rejects.toThrow(/unknown user/);
+    await repo.saveDimensions([{ ...dim, label: 'Changed' }], ctx);
+  });
+
+  it('admins manage users; changes are logged; at least one admin stays and nobody deletes or demotes themselves', async () => {
+    await repo.saveUser({ id: 'u1', name: ' Ana ', role: 'viewer' }, ctx);
+    await repo.saveUser({ id: 'u1', name: 'Ana', role: 'editor' }, ctx);
+    expect((await repo.loadUsers()).find((u) => u.id === 'u1')).toEqual({ id: 'u1', name: 'Ana', role: 'editor' });
+    await expect(repo.saveUser({ id: 'u2', name: 'ana', role: 'viewer' }, ctx)).rejects.toThrow(/already called/);
+    await expect(repo.deleteUser('default', ctx)).rejects.toThrow(/yourself/);
+    await expect(repo.saveUser({ id: 'default', name: 'Default user', role: 'editor' }, ctx)).rejects.toThrow(/own admin role/);
+    await repo.saveUser({ id: 'u1', name: 'Ana', role: 'admin' }, ctx);
+    await repo.saveUser({ id: 'default', name: 'Default user', role: 'editor' }, as('u1')); // another admin may demote
+    await expect(repo.saveUser({ id: 'u1', name: 'Ana', role: 'viewer' }, as('u1'))).rejects.toThrow(/at least one admin/);
+    await repo.deleteUser('demo_viewer', as('u1'));
+
+    const log = (await repo.loadLog()).filter((e) => e.target === 'user');
+    expect(log.map((e) => [e.title, e.notes[0]])).toEqual([
+      ['Read-only user', 'Deleted (was Viewer)'],
+      ['Default user', 'Role: Admin → Editor'],
+      ['Ana', 'Role: Editor → Admin'],
+      ['Ana', 'Role: Viewer → Editor'], // the name was trimmed on create
+      ['Ana', 'Created as Viewer'],
+    ]);
+  });
+});
