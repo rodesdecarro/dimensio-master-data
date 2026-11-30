@@ -88,8 +88,12 @@ export function SearchSelect({ id, options, value, onChange, disabled, invalid, 
         }}
         onBlur={() => setOpen(false)}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') setOpen(false);
-          else if (e.key === 'ArrowDown') {
+          if (e.key === 'Escape') {
+            if (!open) return; // nothing to close: let Esc reach the dialog
+            // close only the list; without this the dialog around it (Modal listens on window) closes too
+            e.stopPropagation();
+            setOpen(false);
+          } else if (e.key === 'ArrowDown') {
             e.preventDefault();
             if (!open) openList();
             else setActive((i) => Math.min(i + 1, filtered.length - 1));

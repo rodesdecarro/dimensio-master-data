@@ -78,39 +78,54 @@ export function buildInheritance(dimRecords: readonly DataRecord[], dim: Dimensi
     return map;
   };
 
-  // per attribute: record id -> what it passes down (its own value, or what it inherits)
+  // Per attribute: record id -> what it passes down (its own value, or what it inherits).
+  // `path` is the chain of records being resolved. Reaching a record already on it is a loop (only possible when the
+  // hierarchy allows them): that branch adds nothing. A result is only complete, and cached, if every loop it hit
+  // closes at the record itself or below; one that hit a record higher up is still missing what that record gets
+  // from its other parents, so it's recomputed when asked for directly.
   const memo = new Map<string, Map<string, Candidate[]>>();
-  const passedDown = (attr: Attribute, recordId: string, visiting: Set<string>): Candidate[] => {
+  /** candidates, plus the shallowest position on `path` a loop in this branch went back to (Infinity: none) */
+  type Partial = { candidates: Candidate[]; loopsTo: number };
+  const passedDown = (attr: Attribute, recordId: string, path: string[]): Partial => {
     const own = records.get(recordId)?.values[attr.id];
-    if (!isEmpty(own)) return [{ value: own!, sources: [recordId] }];
+    if (!isEmpty(own)) return { candidates: [{ value: own!, sources: [recordId] }], loopsTo: Infinity };
     const cache = memo.get(attr.id) ?? new Map<string, Candidate[]>();
     memo.set(attr.id, cache);
     const hit = cache.get(recordId);
-    if (hit) return hit;
-    if (visiting.has(recordId)) return []; // a loop (only in hierarchies that allow them): stop here
-    visiting.add(recordId);
-    const result = collect(attr, recordId, visiting);
-    visiting.delete(recordId);
-    cache.set(recordId, result);
+    if (hit) return { candidates: hit, loopsTo: Infinity };
+    const onPath = path.indexOf(recordId);
+    if (onPath >= 0) return { candidates: [], loopsTo: onPath };
+    const depth = path.length;
+    path.push(recordId);
+    const result = collect(attr, recordId, path);
+    path.pop();
+    if (result.loopsTo >= depth) {
+      cache.set(recordId, result.candidates);
+      return { candidates: result.candidates, loopsTo: Infinity };
+    }
     return result;
   };
-  const collect = (attr: Attribute, recordId: string, visiting: Set<string>): Candidate[] => {
+  const collect = (attr: Attribute, recordId: string, path: string[]): Partial => {
     const parents = parentsIn(attr.inherit!.listId, attr.inherit!.fieldId).get(recordId) ?? [];
     const merged = new Map<string, Candidate>();
-    for (const p of parents)
-      for (const c of passedDown(attr, p, visiting)) {
+    let loopsTo = Infinity;
+    for (const p of parents) {
+      const part = passedDown(attr, p, path);
+      loopsTo = Math.min(loopsTo, part.loopsTo);
+      for (const c of part.candidates) {
         const k = valueKey(c.value);
         const m = merged.get(k);
         if (!m) merged.set(k, { value: c.value, sources: [...c.sources] });
-        else for (const s of c.sources) if (!m.sources.includes(s)) m.sources.push(s);
+        else for (const src of c.sources) if (!m.sources.includes(src)) m.sources.push(src);
       }
-    return [...merged.values()];
+    }
+    return { candidates: [...merged.values()], loopsTo };
   };
 
   const fromParents = (attrId: string, recordId: string | undefined): Candidate[] => {
     const attr = attributes.find((a) => a.id === attrId);
     if (!attr || !recordId) return [];
-    return collect(attr, recordId, new Set([recordId]));
+    return collect(attr, recordId, [recordId]).candidates;
   };
 
   const resolve = (attr: Attribute, own: Value | undefined, recordId: string | undefined): Effective => {

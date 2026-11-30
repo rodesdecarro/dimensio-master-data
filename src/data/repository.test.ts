@@ -6,10 +6,15 @@ import { testData as seedData } from './testFixture';
 
 // minimal in-memory localStorage for node
 const mem = new Map<string, string>();
+/** keys whose next write fails (e.g. the storage quota is reached) */
+const failWrites = new Set<string>();
 Object.assign(globalThis, {
   localStorage: {
     getItem: (k: string) => mem.get(k) ?? null,
-    setItem: (k: string, v: string) => void mem.set(k, v),
+    setItem: (k: string, v: string) => {
+      if (failWrites.delete(k)) throw new Error('QuotaExceededError');
+      mem.set(k, v);
+    },
     removeItem: (k: string) => void mem.delete(k),
   },
 });
@@ -157,5 +162,30 @@ describe('users and permissions (LocalStorageRepository)', () => {
       ['Ana', 'Role: Viewer → Editor'], // the name was trimmed on create
       ['Ana', 'Created as Viewer'],
     ]);
+  });
+});
+
+describe('a change and its log entry are written together', () => {
+  beforeEach(() => {
+    mem.clear();
+    failWrites.clear();
+    mem.set('masterdata.v1', JSON.stringify(seedData));
+  });
+
+  it('if the log entry cannot be written, the data change is undone', async () => {
+    const repo = new LocalStorageRepository();
+    const before = mem.get('masterdata.v1');
+    failWrites.add('masterdata.log.v1');
+    const rec = { id: 'rec_x', dimensionId: 'dim_entity_category', values: { att_ec_id: 9, att_ec_alias: 'X' }, createdAt: '', updatedAt: '' };
+    await expect(repo.saveRecord(rec, ctx)).rejects.toThrow('QuotaExceededError');
+    expect(mem.get('masterdata.v1')).toBe(before);
+    expect((await repo.loadAll()).records.some((r) => r.id === 'rec_x')).toBe(false);
+  });
+
+  it('the same for users', async () => {
+    const repo = new LocalStorageRepository();
+    failWrites.add('masterdata.log.v1');
+    await expect(repo.saveUser({ id: 'u1', name: 'Ana', role: 'viewer' }, ctx)).rejects.toThrow('QuotaExceededError');
+    expect((await repo.loadUsers()).some((u) => u.id === 'u1')).toBe(false);
   });
 });

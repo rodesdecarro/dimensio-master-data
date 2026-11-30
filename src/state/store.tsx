@@ -59,9 +59,11 @@ export function StoreProvider({ repo, children }: { repo: MasterDataRepository; 
     const run =
       <A extends unknown[], R>(fn: (...args: A) => Promise<R>) =>
       async (...args: A) => {
-        const result = await fn(...args);
-        await refresh();
-        return result;
+        try {
+          return await fn(...args);
+        } finally {
+          await refresh(); // also after a failure, so the screen shows what is actually stored
+        }
       };
     return {
       data: state.data,

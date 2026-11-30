@@ -42,13 +42,29 @@ export class LocalStorageRepository implements MasterDataRepository {
   }
 
   /**
-   * Writes the data and its log entries together. The log is newest first; entries of one change keep their
-   * given order (e.g. the edited dimension before the dimensions whose templates followed a key rename).
+   * Writes a change and its log entries as one unit: localStorage has no transactions, so if any write fails
+   * (e.g. the storage quota is reached) the keys already written are put back and the error is rethrown.
+   * The log is newest first; entries of one change keep their given order (e.g. the edited dimension before the
+   * dimensions whose templates followed a key rename).
    */
-  private commit(data: AppData | null, entries: (AuditEntry | null)[]) {
+  private commit(changes: { data?: AppData; users?: User[] }, entries: (AuditEntry | null)[]) {
     const fresh = entries.filter((e): e is AuditEntry => !!e);
-    if (data) this.write(data);
-    if (fresh.length) localStorage.setItem(LOG_KEY, JSON.stringify([...fresh, ...this.readLog()].slice(0, MAX_LOG_ENTRIES)));
+    // serialize everything first, so a failure there writes nothing
+    const writes: [string, string][] = [];
+    if (changes.data) writes.push([STORAGE_KEY, JSON.stringify(changes.data)]);
+    if (changes.users) writes.push([USERS_KEY, JSON.stringify(changes.users)]);
+    if (fresh.length) writes.push([LOG_KEY, JSON.stringify([...fresh, ...this.readLog()].slice(0, MAX_LOG_ENTRIES))]);
+
+    const previous = writes.map(([key]) => [key, localStorage.getItem(key)] as const);
+    try {
+      for (const [key, value] of writes) localStorage.setItem(key, value);
+    } catch (e) {
+      for (const [key, value] of previous) {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      }
+      throw e;
+    }
   }
 
   async loadAll() {
@@ -61,7 +77,7 @@ export class LocalStorageRepository implements MasterDataRepository {
 
   async replaceAll(data: AppData, ctx: ChangeContext, reason: string) {
     this.require(ctx, 'configure');
-    this.commit(data, [replaceEntry(ctx, reason, data)]);
+    this.commit({ data }, [replaceEntry(ctx, reason, data)]);
   }
 
   async saveDimensions(dims: Dimension[], ctx: ChangeContext) {
@@ -85,7 +101,7 @@ export class LocalStorageRepository implements MasterDataRepository {
       });
       entries.push(dimensionEntry(ctx, before, dim, affected));
     }
-    this.commit(data, entries); // single write = all or nothing
+    this.commit({ data }, entries); // all dimensions and their log entries, or nothing
   }
 
   async deleteDimension(id: string, ctx: ChangeContext) {
@@ -96,7 +112,7 @@ export class LocalStorageRepository implements MasterDataRepository {
     const deleted = data.records.filter((r) => r.dimensionId === id).length;
     data.dimensions = data.dimensions.filter((d) => d.id !== id);
     data.records = data.records.filter((r) => r.dimensionId !== id);
-    this.commit(data, [dimensionDeleteEntry(ctx, dim, deleted)]);
+    this.commit({ data }, [dimensionDeleteEntry(ctx, dim, deleted)]);
   }
 
   async saveRecord(rec: DataRecord, ctx: ChangeContext) {
@@ -115,7 +131,7 @@ export class LocalStorageRepository implements MasterDataRepository {
     else data.records.push(saved);
     const log = recordEntry({ ...ctx, at: now }, dim, before, saved, data);
     if (before && !log) return before; // nothing changed: keep the record (and its updatedAt) as it was
-    this.commit(data, [log]);
+    this.commit({ data }, [log]);
     return saved;
   }
 
@@ -127,7 +143,7 @@ export class LocalStorageRepository implements MasterDataRepository {
     if (!rec || !dim) return;
     const log = recordEntry(ctx, dim, rec, undefined, data); // rendered before the delete, so the title still resolves
     data.records = data.records.filter((r) => r.id !== id);
-    this.commit(data, [log]);
+    this.commit({ data }, [log]);
   }
 
   async loadUsers() {
@@ -141,8 +157,7 @@ export class LocalStorageRepository implements MasterDataRepository {
     if (errors.length) throw new Error(errors.join(' '));
     const before = users.find((u) => u.id === user.id);
     const saved = { ...user, name: user.name.trim() };
-    localStorage.setItem(USERS_KEY, JSON.stringify(before ? users.map((u) => (u.id === user.id ? saved : u)) : [...users, saved]));
-    this.commit(null, [userEntry(ctx, before, saved)]);
+    this.commit({ users: before ? users.map((u) => (u.id === user.id ? saved : u)) : [...users, saved] }, [userEntry(ctx, before, saved)]);
   }
 
   async deleteUser(id: string, ctx: ChangeContext) {
@@ -152,7 +167,6 @@ export class LocalStorageRepository implements MasterDataRepository {
     if (!user) return;
     const errors = validateUserChange(users, user, ctx.userId, true);
     if (errors.length) throw new Error(errors.join(' '));
-    localStorage.setItem(USERS_KEY, JSON.stringify(users.filter((u) => u.id !== id)));
-    this.commit(null, [userEntry(ctx, user, undefined)]); // past log entries keep the user's name
+    this.commit({ users: users.filter((u) => u.id !== id) }, [userEntry(ctx, user, undefined)]); // past log entries keep the user's name
   }
 }

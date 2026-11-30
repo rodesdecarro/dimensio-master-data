@@ -71,7 +71,7 @@ function validateValue(attr: Attribute, v: Value | undefined, data: AppData): st
     case 'boolean':
       return typeof v === 'boolean' ? null : 'Must be yes/no';
     case 'date': {
-      if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) return 'Must be a valid date';
+      if (typeof v !== 'string' || !isValidDate(v)) return 'Must be a valid date';
       if (c.minDate && v < c.minDate) return `On or after ${c.minDate}`;
       if (c.maxDate && v > c.maxDate) return `On or before ${c.maxDate}`;
       return null;
@@ -191,6 +191,18 @@ function findCycle(listId: string, fieldId: string, start: string, items: ListIt
     return null;
   };
   return walk(start, [start]);
+}
+
+/**
+ * A real calendar date as YYYY-MM-DD. Date.parse alone isn't enough: it rolls days that don't exist into the next
+ * month (2024-02-31 → 2 March), so the parts are checked against the date they produce.
+ */
+export function isValidDate(v: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const date = new Date(Date.UTC(y, mo - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d;
 }
 
 function checkRange(v: number, min?: number, max?: number): string | null {

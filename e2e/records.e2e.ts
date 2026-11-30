@@ -65,3 +65,20 @@ test('search and column filters narrow the grid', async ({ page }) => {
   await page.getByLabel('Filter Entity type').selectOption({ label: 'Company code' });
   await expect(page.getByText('14 of 100 record(s)')).toBeVisible();
 });
+
+test('Esc closes an open picker first, without closing the record (and losing edits)', async ({ page }) => {
+  await page.goto('/data/dim_entity');
+  const dialog = await openRecord(page, 'PC_FR_FOOD_MKT');
+  await dialog.getByRole('button', { name: 'Edit' }).click();
+  await dialog.getByLabel(/^Name/).fill('Changed name');
+  await dialog.getByLabel(/^Segment/).click();
+  await expect(page.getByRole('listbox')).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel(/^Name/)).toHaveValue('Changed name');
+
+  await page.keyboard.press('Escape'); // nothing open any more: now Esc closes the dialog
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

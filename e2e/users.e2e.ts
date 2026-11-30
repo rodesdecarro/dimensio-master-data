@@ -33,3 +33,16 @@ test('user rules: names must be unique', async ({ page }) => {
   await newRow.getByRole('button', { name: 'Add' }).click();
   await expect(newRow.locator('.error')).toContainText('already called');
 });
+
+test('a name saved with extra spaces is trimmed, and the row leaves edit mode', async ({ page }) => {
+  await signInAs(page, 'admin');
+  await page.goto('/users');
+  const editor = page.locator('.users-table tbody tr').nth(1); // admins first, then the editor
+  await expect(editor.getByLabel('Name')).toHaveValue('Data editor');
+  await editor.getByLabel('Name').fill('Data editor 2  ');
+  await editor.getByRole('button', { name: 'Save' }).click();
+
+  await expect(editor.getByRole('button', { name: 'Delete' })).toBeVisible();
+  await expect(editor.getByRole('button', { name: 'Save' })).toHaveCount(0);
+  await expect(editor.getByLabel('Name')).toHaveValue('Data editor 2');
+});

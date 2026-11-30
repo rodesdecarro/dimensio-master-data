@@ -12,7 +12,7 @@ const searchable = (e: AuditEntry) =>
 
 /** Audit log of every change, newest first. */
 export function LogPage() {
-  const { log, data } = useStore();
+  const { log, data, lookup } = useStore();
   const [dimId, setDimId] = useState('');
   const [action, setAction] = useState<AuditAction | ''>('');
   const [target, setTarget] = useState<AuditTarget | ''>('');
@@ -42,7 +42,7 @@ export function LogPage() {
   }, [log, dimId, action, target, user, q]);
 
   const recordLink = (e: AuditEntry) =>
-    e.target === 'record' && e.action !== 'delete' && data.records.some((r) => r.id === e.recordId) ? `/data/${e.dimensionId}?record=${e.recordId}` : null;
+    e.target === 'record' && e.action !== 'delete' && !!e.recordId && !!lookup.record(e.recordId) ? `/data/${e.dimensionId}?record=${e.recordId}` : null;
 
   return (
     <div className="page">

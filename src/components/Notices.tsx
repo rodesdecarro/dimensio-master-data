@@ -18,12 +18,17 @@ const emit = () => listeners.forEach((l) => l());
 const AUTO_HIDE_MS = 15000;
 
 export function showError(message: string) {
-  // the same message twice in a row (e.g. a repeated click) is shown once
-  if (notices.some((n) => n.message === message)) return;
+  // the same message again (e.g. a repeated click) is shown once: it moves to the end and stays another full
+  // AUTO_HIDE_MS (the new id makes the old timer's dismiss a no-op)
   const id = nextId++;
-  notices = [...notices, { id, message }];
+  notices = [...notices.filter((n) => n.message !== message), { id, message }];
   emit();
   setTimeout(() => dismiss(id), AUTO_HIDE_MS);
+}
+
+/** The notices currently shown (oldest first). */
+export function currentNotices(): readonly Notice[] {
+  return notices;
 }
 
 export function dismiss(id: number) {

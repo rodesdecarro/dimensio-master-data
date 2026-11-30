@@ -55,7 +55,7 @@ function UserRow({ user }: { user?: User }) {
   const [draft, setDraft] = useState<User>(() => user ?? { id: newId('usr'), name: '', role: 'editor' });
   const [error, setError] = useState<string | null>(null);
   const isNew = !user;
-  const dirty = isNew ? draft.name.trim() !== '' : draft.name !== user.name || draft.role !== user.role;
+  const dirty = isNew ? draft.name.trim() !== '' : draft.name.trim() !== user.name || draft.role !== user.role;
   const isMe = user?.id === store.user.id;
 
   const save = async () => {
@@ -63,6 +63,7 @@ function UserRow({ user }: { user?: User }) {
     if (errors.length) return setError(errors.join(' '));
     try {
       await store.saveUser(draft);
+      setDraft((d) => ({ ...d, name: d.name.trim() })); // the repository saves the trimmed name
       setError(null);
     } catch (e) {
       setError((e as Error).message);

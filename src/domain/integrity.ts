@@ -3,7 +3,7 @@ import { canInherit } from './inheritance';
 import { makeLookup, renameTemplateKeys } from './template';
 import { analyzeTemplate } from './templateLang';
 import { isEmpty, KEY_PATTERN, listFields, listItems, type AppData, type Attribute, type DataRecord, type Dimension, type Value } from './types';
-import { validateRecord } from './validation';
+import { isValidDate, validateRecord } from './validation';
 
 export interface Issues {
   errors: string[]; // block saving
@@ -54,6 +54,8 @@ function checkAttribute(a: Attribute, name: string, dimsById: Map<string, Dimens
   const c = a.constraints;
   if (c.min != null && c.max != null && c.min > c.max) errors.push(`Attribute "${name}": min is greater than max.`);
   if (c.minLength != null && c.maxLength != null && c.minLength > c.maxLength) errors.push(`Attribute "${name}": min length is greater than max length.`);
+  if (c.minDate && !isValidDate(c.minDate)) errors.push(`Attribute "${name}": min date is not a valid date.`);
+  if (c.maxDate && !isValidDate(c.maxDate)) errors.push(`Attribute "${name}": max date is not a valid date.`);
   if (c.minDate && c.maxDate && c.minDate > c.maxDate) errors.push(`Attribute "${name}": min date is after max date.`);
   if (c.pattern) {
     try {

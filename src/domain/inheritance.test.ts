@@ -129,3 +129,20 @@ describe('data index (makeLookup)', () => {
     expect(after.inheritance(dim).resolve(cur, null, 'B')).toEqual({ kind: 'none' }); // A gave B its currency
   });
 });
+
+describe('inheritance in hierarchies that allow loops', () => {
+  // Z (CHF) → X ⇄ Y → W : W must inherit CHF whatever record is resolved first
+  const loopDim = dimension('Node', [text('Code', { isKey: true }), text('Currency', { inherit: HIERARCHY }), children('Node', { allowCycles: true })]);
+  const n = (code: string, currency: string | null, kids: string[] = []) => record('Node', code, { Code: code, Currency: currency, Children: items(...kids) });
+  const loopData = () => dataset([loopDim], [n('X', null, ['Y']), n('Y', null, ['X', 'W']), n('Z', 'CHF', ['X']), n('W', null)]);
+  const chf = { kind: 'inherited', value: 'CHF', sources: ['Z'] };
+
+  it.each([
+    ['X', 'Y', 'W'],
+    ['Y', 'X', 'W'],
+    ['W', 'X', 'Y'],
+  ])('resolving %s, %s, %s in that order gives the same answers', (...order) => {
+    const i = inheritanceOf(loopData(), loopDim);
+    for (const id of order) expect(i.resolve(attr(loopDim, 'Currency'), null, id), id).toEqual(chf);
+  });
+});

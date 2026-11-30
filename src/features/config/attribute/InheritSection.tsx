@@ -9,7 +9,8 @@ import type { SetAttribute } from './shared';
  */
 export function InheritSection({ attr, set, draft }: { attr: Attribute; set: SetAttribute; draft: Dimension }) {
   const hierarchies = hierarchyOptions(draft);
-  if (hierarchies.length === 0 || !INHERITABLE.includes(attr.dataType)) return null;
+  // still shown while set, so a setting whose hierarchy was removed can be seen and cleared
+  if (!INHERITABLE.includes(attr.dataType) || (hierarchies.length === 0 && !attr.inherit)) return null;
   const value = attr.inherit ? `${attr.inherit.listId}.${attr.inherit.fieldId}` : '';
 
   return (
