@@ -16,27 +16,29 @@ export function RecordGrid({ dimension }: { dimension: Dimension }) {
   const canEdit = store.can('editData');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<GridSort>(null);
-  const [modal, setModal] = useState<DialogState>(null);
+  const [params, setParams] = useSearchParams();
+  // ?record=<id> (links from the Log and the hierarchy) opens that record. Following such a link always mounts a
+  // fresh grid (MaintenancePage keys it by dimension, and the links come from other pages), so reading it once is enough.
+  const [modal, setModal] = useState<DialogState>(() => {
+    const id = params.get('record');
+    const rec = id ? lookup.record(id) : undefined;
+    return rec?.dimensionId === dimension.id ? { mode: 'view', record: rec } : null;
+  });
   const [filters, setFilters] = useState<Filters>({});
   const [showFilters, setShowFilters] = useState(false);
-  const [params, setParams] = useSearchParams();
 
-  // ?record=<id> opens that record (used by links from the Log)
+  // then drop the parameter, so reloading or going back doesn't reopen the dialog
   useEffect(() => {
-    const id = params.get('record');
-    const found = id ? lookup.record(id) : undefined;
-    const rec = found?.dimensionId === dimension.id ? found : undefined;
-    if (rec) setModal({ mode: 'view', record: rec });
-    if (id)
-      setParams(
-        (p) => {
-          const next = new URLSearchParams(p);
-          next.delete('record');
-          return next;
-        },
-        { replace: true },
-      );
-  }, [params, lookup, dimension.id, setParams]);
+    if (!params.has('record')) return;
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.delete('record');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [params, setParams]);
 
   // Columns are the attributes marked "In grid" in Configuration (default: all but lists).
   // Search looks at every attribute, so hidden ones (e.g. list contents) can still be found.

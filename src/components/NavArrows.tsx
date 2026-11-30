@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 
 /** React Router keeps the position in the history stack in history.state.idx. */
@@ -13,12 +13,15 @@ export function NavArrows() {
   const location = useLocation();
   const type = useNavigationType();
   const idx = currentIdx();
-  const [max, setMax] = useState(idx);
-
-  useEffect(() => {
+  // the furthest history entry we can go forward to, updated when the location changes (during render, not in an
+  // effect: https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes)
+  const [seen, setSeen] = useState({ key: location.key, max: idx });
+  let max = seen.max;
+  if (seen.key !== location.key) {
     // a new screen (PUSH) drops the forward history; going back/forward (POP) or replacing keeps it
-    setMax((m) => (type === 'PUSH' ? idx : Math.max(m, idx)));
-  }, [location.key, type, idx]);
+    max = type === 'PUSH' ? idx : Math.max(seen.max, idx);
+    setSeen({ key: location.key, max });
+  }
 
   return (
     <div className="nav-arrows">

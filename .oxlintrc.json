@@ -8,8 +8,8 @@
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "warn",
     "react/react-in-jsx-scope": "off",
-    // 3 known spots sync state from the URL / storage in an effect; worth revisiting, not blocking
-    "react/set-state-in-effect": "warn",
+    // derive state while rendering, or set it in an event handler / promise callback, not directly in an effect
+    "react/set-state-in-effect": "error",
 
     // promises must be awaited or marked `void`; unhandled failures are shown by Notices.tsx
     "typescript/no-floating-promises": "error",

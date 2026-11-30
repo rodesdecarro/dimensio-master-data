@@ -31,17 +31,26 @@ interface Store {
 
 const StoreContext = createContext<Store | null>(null);
 
+async function load(repo: MasterDataRepository) {
+  const [data, log, users] = await Promise.all([repo.loadAll(), repo.loadLog(), repo.loadUsers()]);
+  return { data, log, users };
+}
+
 export function StoreProvider({ repo, children }: { repo: MasterDataRepository; children: ReactNode }) {
   const [state, setState] = useState<{ data: AppData; log: AuditEntry[]; users: User[] } | null>(null);
   const [userId, setUserId] = useState(sessionUserId);
-  const refresh = useCallback(async () => {
-    const [data, log, users] = await Promise.all([repo.loadAll(), repo.loadLog(), repo.loadUsers()]);
-    setState({ data, log, users });
-  }, [repo]);
+  const refresh = useCallback(async () => setState(await load(repo)), [repo]);
 
+  // first load; `cancelled` stops a stale load (e.g. React's development double-run) from overwriting a newer one
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let cancelled = false;
+    void load(repo).then((loaded) => {
+      if (!cancelled) setState(loaded);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [repo]);
 
   const store = useMemo<Store | null>(() => {
     if (!state) return null;

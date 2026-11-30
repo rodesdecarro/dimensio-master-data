@@ -41,3 +41,47 @@ test('narrow window: tabs move into the ☰ menu too, and still navigate', async
   await expect(page).toHaveURL(/\/hierarchy/);
   await expect(page.getByRole('menu')).toHaveCount(0); // closes after choosing
 });
+
+test('back / forward arrows follow the app history', async ({ page }) => {
+  await page.goto('/data');
+  const back = page.getByRole('button', { name: 'Back' });
+  const forward = page.getByRole('button', { name: 'Forward' });
+  await expect(back).toBeDisabled();
+  await expect(forward).toBeDisabled();
+
+  await page.locator('.topbar-tabs').getByRole('link', { name: 'Hierarchy' }).click();
+  await page.locator('.topbar-tabs').getByRole('link', { name: 'Log' }).click();
+  await expect(back).toBeEnabled();
+  await expect(forward).toBeDisabled();
+
+  await back.click();
+  await expect(page).toHaveURL(/\/hierarchy/);
+  await expect(forward).toBeEnabled();
+  await back.click();
+  await expect(back).toBeDisabled();
+  await forward.click();
+  await forward.click();
+  await expect(page).toHaveURL(/\/log/);
+  await expect(forward).toBeDisabled();
+
+  // a new screen drops the forward history
+  await back.click();
+  await page.locator('.topbar-tabs').getByRole('link', { name: 'Users' }).click();
+  await expect(forward).toBeDisabled();
+});
+
+test('a link from the Log opens the record in Maintenance', async ({ page }) => {
+  // make a change so the Log has a record entry
+  await page.goto('/data/dim_account');
+  await page.locator('.grid tbody tr', { hasText: 'Revenue' }).getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('dialog').getByLabel(/^Name/).fill('Sales revenue');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await page.keyboard.press('Escape');
+
+  await page.locator('.topbar-tabs').getByRole('link', { name: 'Log' }).click();
+  await page.locator('.log-table').getByRole('link', { name: 'Sales revenue (4000)' }).click();
+  await expect(page.getByRole('dialog', { name: 'Account · Sales revenue (4000)' })).toBeVisible();
+  await expect(page).not.toHaveURL(/record=/); // the link parameter is removed, so reloading doesn't reopen it
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
