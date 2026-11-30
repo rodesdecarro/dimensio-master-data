@@ -8,6 +8,7 @@ A metadata-driven app for maintaining master data. Dimensions (such as Entity or
 npm install
 npm run dev      # http://localhost:5173
 npm test         # domain unit tests
+npm run check    # type check + tests + build: run before committing
 npm run build
 ```
 

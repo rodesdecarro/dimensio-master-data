@@ -1,0 +1,58 @@
+# MasterData: notes for agents
+
+A metadata-driven master data app. Admins define **dimensions** (e.g. Entity, Account) and their **attributes** in Configuration; records are edited in Maintenance with forms and grids generated from that configuration. React 19 + TypeScript + Vite + react-router. There is no backend yet: data lives in localStorage behind a repository interface that a real backend will replace. README.md has the user-facing overview.
+
+## Commands
+
+- `npm run check`: type check + unit tests + build. Run it before saying a change is done and before committing.
+- `npm test`: unit tests only (Vitest, `src/**/*.test.ts`).
+- `npm run dev` (http://localhost:5173), or `server.bat start|stop|restart|status` on Windows.
+- Unit tests cover `src/domain` and `src/data`, not the screens. For UI changes, also check the page in a browser (headless Chrome screenshots work on this machine). Don't claim a UI change works from tests alone.
+
+## Where things are
+
+```
+src/domain/     pure logic, no React (keep it that way: a backend will reuse it)
+  types.ts        data model, attribute() builder, deepEqual, list helpers
+  dataIndex.ts    makeLookup(data): the index of a data snapshot (see rules)
+  validation.ts   validateRecord / validateList (record rules)
+  integrity.ts    validateDimension, usages, key renames (configuration rules)
+  inheritance.ts  inherited attribute values and conflicts
+  hierarchy.ts    trees built from List › Reference-to-self attributes
+  template.ts, templateLang.ts   display templates (Excel-like formulas + [b]/[color] tags)
+  audit.ts        log entries; users.ts  roles and permissions; filter.ts  grid filters
+src/data/       repository.ts (the contract), localStorageRepository.ts, seed.ts (demo), testFixture.ts (unit tests)
+src/state/      store.tsx (useStore: data, lookup, user, can(), actions), session.ts (current user)
+src/features/   one folder per screen: config, maintenance, hierarchy, log, users
+src/components/ shared UI (SearchSelect, UserMenu, RequirePermission, ConfigLink, ...)
+```
+
+## Rules that are easy to break
+
+- **Every change goes UI → store → repository.** The repository is the backend stand-in: each mutating method checks the user's permission (`require(ctx, ...)`) and writes its audit log entry in the same commit. A new kind of change must do both, and a new `AuditTarget` needs a label in `LogPage`'s `TARGET_LABELS`.
+- **Data is keyed by ids, never by keys.** Keys (`attr.key`) are only used inside display templates; renaming a key rewrites templates via `prepareDimensionSave`.
+- **AppData snapshots are never edited in place**; the store replaces them. Use the index instead of scanning arrays: `lookup.record(id)`, `lookup.recordsOf(dimId)` (shared array: copy before sorting), `lookup.values(rec)`, `lookup.inheritance(dim)`. In domain code, `makeLookup(data)` returns the cached index.
+- **Stored vs effective values.** `rec.values` is what is stored (and what the log records). Anything shown, searched, filtered or sorted uses effective values, `lookup.values(rec)`, which include inherited ones.
+- **Build attributes with `attribute({...})`** (defaults: label = key; a key is required + unique). Use `deepEqual`, not `JSON.stringify` comparisons.
+- **Adding an Attribute property:** update `types.ts`, the checks in `integrity.ts`, the log summary in `audit.ts` (`ATTRIBUTE_PROPS` / `describeDimensionChange`) and `AttributeEditor.tsx`. Presentation-only settings go in the card's DISPLAY strip; settings that change the data don't.
+- **Adding a data type:** `DATA_TYPES` and `validateValue`, `FieldInput`, `filterKind` / `matchesFilter`, `formatValueRich`, `TYPE_LABELS` in `AttributeEditor`.
+- **Permissions:** roles live in `domain/users.ts` (`ROLE_INFO`). The UI hides what a user can't do (`store.can`, `RequirePermission`, `ConfigLink`), but the repository check is the one that counts.
+- **Tests:** unit tests use `testFixture.ts`, never the demo seed, so the demo can change freely. `seed.test.ts` checks the demo's integrity; update it when the demo changes.
+
+## Deliberate behaviour (don't "fix" it)
+
+- **Inheritance:** a record's own value wins. When parents disagree it's a conflict and **no value is picked**. A conflict on a required attribute blocks saving that record; on an optional one it's only shown. Parents without a value are skipped. Keys, unique, Yes/No and list attributes can't inherit.
+- **The demo has one deliberate conflict:** Entity `PC_CH_CORP_IP` currency (CHF vs USD). `seed.test.ts` expects exactly that error.
+- **Circular references** are blocked unless the reference field has `allowCycles`. Saving a configuration is only blocked by record errors the change introduces, not by data that was already invalid.
+- **Display templates** never render HTML, and field values are never parsed as markup.
+- **Deleting a referenced record** is refused, but only in the UI (`deleteRecordChecked`); the repository doesn't check it yet.
+- **There is no login.** The header's user menu switches user (remembered in localStorage). Import and Reset demo replace data and configuration, not users.
+
+## Working on Windows
+
+- The shell can be Git Bash or PowerShell; use the syntax of the one you call.
+- Vite watches files by polling (`vite.config.ts`) because the native watcher missed quick successive writes. If the browser shows an error that doesn't match the source, restart the dev server.
+
+## Git
+
+GitHub: `rodesdecarro/MasterData`, branch `main`. Commit or push only when asked; run `npm run check` first.
