@@ -82,3 +82,20 @@ test('Esc closes an open picker first, without closing the record (and losing ed
   await page.keyboard.press('Escape'); // nothing open any more: now Esc closes the dialog
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('a dropdown in the record dialog is not cut off by the dialog', async ({ page }) => {
+  await page.goto('/data/dim_country');
+  const dialog = await openRecord(page, 'Australia');
+  await dialog.getByRole('button', { name: 'Edit' }).click();
+  await dialog.getByLabel(/^Local currency/).click();
+  const list = page.getByRole('listbox');
+  await expect(list).toBeVisible();
+  // the whole list can be seen: the point at the middle of its bottom edge belongs to the list
+  const onTop = await list.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 4));
+  });
+  expect(onTop).toBe(true);
+  await list.getByRole('option', { name: /BRL/ }).click();
+  await expect(dialog.getByLabel(/^Local currency/)).toHaveValue(/BRL/);
+});

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Rich } from '../domain/templateLang';
 import { RichText } from './RichText';
 
@@ -31,12 +31,17 @@ interface Props {
  * Searchable dropdown: focus or type to filter (case-insensitive "contains"), ↑/↓ to move, Enter to pick, Esc to close.
  * Used for reference fields and the hierarchy pickers.
  */
+const MAX_LIST_HEIGHT = 240;
+/** space kept between the list and the window edge */
+const GAP = 8;
+
 export function SearchSelect({ id, options, value, onChange, disabled, invalid, placeholder, clearable, exclude, ...rest }: Props) {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const q = query.trim().toLowerCase();
   const filtered = options.filter((o) => !exclude?.has(o.id) && (!q || o.label.toLowerCase().includes(q)));
@@ -46,6 +51,35 @@ export function SearchSelect({ id, options, value, onChange, disabled, invalid, 
   useEffect(() => {
     listRef.current?.children[active]?.scrollIntoView({ block: 'nearest' });
   }, [active, open]);
+
+  // The list is `position: fixed` so a scrolling container (e.g. a dialog body) can't cut it off.
+  // Place it under the input, or above when there's more room there; follow the input on scroll/resize.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const list = listRef.current;
+      const input = inputRef.current;
+      if (!list || !input) return;
+      const r = input.getBoundingClientRect();
+      const below = window.innerHeight - r.bottom - GAP;
+      const above = r.top - GAP;
+      const up = below < MAX_LIST_HEIGHT && above > below;
+      Object.assign(list.style, {
+        left: `${r.left}px`,
+        width: `${r.width}px`,
+        top: up ? '' : `${r.bottom + 2}px`,
+        bottom: up ? `${window.innerHeight - r.top + 2}px` : '',
+        maxHeight: `${Math.min(MAX_LIST_HEIGHT, up ? above : below)}px`,
+      });
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [open]);
 
   const openList = () => {
     setQuery('');
@@ -66,6 +100,7 @@ export function SearchSelect({ id, options, value, onChange, disabled, invalid, 
   return (
     <div className="combo">
       <input
+        ref={inputRef}
         id={id}
         type="text"
         role="combobox"
