@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { fromCandidates, type Effective } from '../../domain/inheritance';
-import { formatValue, recordTitle } from '../../domain/template';
-import { deepEqual, isEmpty, normalizeValues, sortedAttributes, type Attribute, type Dimension, type Value, type Values } from '../../domain/types';
+import { formatValue, recordNames } from '../../domain/template';
+import { deepEqual, emptyValue, isEmpty, normalizeValues, sortedAttributes, type Attribute, type Dimension, type Value, type Values } from '../../domain/types';
 import { validateRecord, type FieldErrors } from '../../domain/validation';
 import { useStore } from '../../state/store';
 import { FieldInput } from './fields/FieldInput';
@@ -17,15 +17,11 @@ interface Props {
   actions?: ReactNode;
 }
 
-export function emptyValues(dim: Dimension): Values {
-  return Object.fromEntries(dim.attributes.map((a) => [a.id, a.dataType === 'boolean' ? false : a.dataType === 'list' ? [] : null]));
-}
-
 /** Form generated from the dimension's attributes, in configured order. */
 export function RecordForm({ dimension, initial, recordId, readOnly, onSave, actions }: Props) {
   const { data, lookup } = useStore();
   const inheritance = lookup.inheritance(dimension);
-  const [values, setValues] = useState<Values>(() => initial ?? emptyValues(dimension));
+  const [values, setValues] = useState<Values>(() => initial ?? Object.fromEntries(dimension.attributes.map((a) => [a.id, emptyValue(a)])));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitted, setSubmitted] = useState(false);
   const [checkedOk, setCheckedOk] = useState(false);
@@ -77,7 +73,7 @@ export function RecordForm({ dimension, initial, recordId, readOnly, onSave, act
                 recordId={recordId}
                 placeholder={shown}
               />
-              {parents && <InheritNote attr={attr} own={own} parents={parents} readOnly={readOnly} onSet={(v) => set(attr.id, v)} dimension={dimension} />}
+              {parents && <InheritNote attr={attr} own={own} parents={parents} readOnly={readOnly} onSet={(v) => set(attr.id, v)} />}
               {errors[attr.id] && <div className="error">{errors[attr.id]}</div>}
             </div>
           );
@@ -107,24 +103,16 @@ function InheritNote({
   parents,
   readOnly,
   onSet,
-  dimension,
 }: {
   attr: Attribute;
   own: Value | undefined;
   parents: Effective;
   readOnly?: boolean;
   onSet(v: Value): void;
-  dimension: Dimension;
 }) {
   const { lookup } = useStore();
   const fmt = (v: Value) => formatValue(attr, v, lookup);
-  const names = (ids: string[]) => {
-    const titles = ids.flatMap((id) => {
-      const r = lookup.record(id);
-      return r ? [recordTitle(dimension, r, lookup)] : [];
-    });
-    return titles.length > 3 ? `${titles.slice(0, 3).join(', ')} +${titles.length - 3} more` : titles.join(', ');
-  };
+  const names = (ids: string[]) => recordNames(ids, lookup, 3);
 
   if (isEmpty(own)) {
     if (parents.kind === 'inherited')

@@ -1,6 +1,6 @@
-import { makeLookup } from './dataIndex';
-import { hierarchyOptions } from './hierarchy';
-import { isEmpty, listItems, type AppData, type Attribute, type DataRecord, type DataType, type Dimension, type Value, type Values } from './types';
+import { makeLookup, type Lookup } from './dataIndex';
+import { findHierarchy } from './hierarchy';
+import { isEmpty, type AppData, type Attribute, type DataType, type Dimension, type Value, type Values } from './types';
 
 /**
  * Inherited attributes: an attribute with `inherit` set takes its value from its parents in that hierarchy
@@ -50,33 +50,13 @@ export function fromCandidates(candidates: Candidate[]): Effective {
   return { kind: 'conflict', candidates };
 }
 
-/** Inheritance rules of `dim` over its records. Use Lookup.inheritance(dim), which builds this once per snapshot. */
-export function buildInheritance(dimRecords: readonly DataRecord[], dim: Dimension): Inheritance {
-  const hierarchies = hierarchyOptions(dim);
-  const attributes = dim.attributes.filter(
-    (a) => a.inherit && canInherit(a) && hierarchies.some((h) => h.list.id === a.inherit!.listId && h.field.id === a.inherit!.fieldId),
-  );
-  const records = new Map(dimRecords.map((r) => [r.id, r]));
-
-  // child id -> parent ids, per hierarchy ("listId.fieldId")
-  const parentMaps = new Map<string, Map<string, string[]>>();
-  const parentsIn = (listId: string, fieldId: string) => {
-    const key = `${listId}.${fieldId}`;
-    let map = parentMaps.get(key);
-    if (!map) {
-      map = new Map();
-      for (const r of records.values())
-        for (const item of listItems(r.values[listId])) {
-          const child = item[fieldId];
-          if (typeof child !== 'string' || !records.has(child)) continue;
-          const ps = map.get(child) ?? [];
-          if (!ps.includes(r.id)) ps.push(r.id);
-          map.set(child, ps);
-        }
-      parentMaps.set(key, map);
-    }
-    return map;
-  };
+/**
+ * Inheritance rules of `dim` over the records in `lookup`. Use Lookup.inheritance(dim), which builds this once per
+ * snapshot. `dim` may be a draft: only its configuration is read from it, the records and links come from `lookup`.
+ */
+export function buildInheritance(lookup: Lookup, dim: Dimension): Inheritance {
+  const attributes = dim.attributes.filter((a) => canInherit(a) && findHierarchy(dim, a.inherit));
+  const parentsOf = (attr: Attribute, recordId: string) => lookup.links(dim.id, attr.inherit!).parents(recordId);
 
   // Per attribute: record id -> what it passes down (its own value, or what it inherits).
   // `path` is the chain of records being resolved. Reaching a record already on it is a loop (only possible when the
@@ -87,7 +67,7 @@ export function buildInheritance(dimRecords: readonly DataRecord[], dim: Dimensi
   /** candidates, plus the shallowest position on `path` a loop in this branch went back to (Infinity: none) */
   type Partial = { candidates: Candidate[]; loopsTo: number };
   const passedDown = (attr: Attribute, recordId: string, path: string[]): Partial => {
-    const own = records.get(recordId)?.values[attr.id];
+    const own = lookup.record(recordId)?.values[attr.id];
     if (!isEmpty(own)) return { candidates: [{ value: own!, sources: [recordId] }], loopsTo: Infinity };
     const cache = memo.get(attr.id) ?? new Map<string, Candidate[]>();
     memo.set(attr.id, cache);
@@ -106,7 +86,7 @@ export function buildInheritance(dimRecords: readonly DataRecord[], dim: Dimensi
     return result;
   };
   const collect = (attr: Attribute, recordId: string, path: string[]): Partial => {
-    const parents = parentsIn(attr.inherit!.listId, attr.inherit!.fieldId).get(recordId) ?? [];
+    const parents = parentsOf(attr, recordId);
     const merged = new Map<string, Candidate>();
     let loopsTo = Infinity;
     for (const p of parents) {

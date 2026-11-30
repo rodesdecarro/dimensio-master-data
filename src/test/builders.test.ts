@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildHierarchy, hierarchyOptions } from '../domain/hierarchy';
 import { validateDimension } from '../domain/integrity';
-import { makeLookup, renderRecord } from '../domain/template';
+import { renderRecord } from '../domain/template';
+import { makeLookup } from '../domain/dataIndex';
 import { validateRecord } from '../domain/validation';
 import { attr, children, dataset, decimal, dimension, int, items, list, record, ref, text } from './builders';
 

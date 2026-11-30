@@ -1,5 +1,5 @@
 import type { Lookup } from './dataIndex';
-import { plainText, renameTemplateFields, renderTemplateNodes, templateFields, type FieldResolver, type Rich, type XValue } from './templateLang';
+import { plainText, renderTemplateNodes, type FieldResolver, type Rich, type XValue } from './templateLang';
 import {
   compareValues,
   isEmpty,
@@ -16,16 +16,9 @@ import {
 } from './types';
 
 export type { Rich, Segment } from './templateLang';
-export { makeLookup, type Lookup } from './dataIndex';
 export { plainText } from './templateLang';
 
 const MAX_DEPTH = 3; // protects against reference cycles (A -> B -> A ...)
-
-/** Field keys used in a template, e.g. "{Alias} ({ID})" -> ["Alias", "ID"] (also inside formulas). */
-export const templateKeys = templateFields;
-
-/** Renames field keys inside a template's formulas in one pass, so swaps (A→B, B→A) work. */
-export const renameTemplateKeys = renameTemplateFields;
 
 /** Formula value of a field: numbers stay numbers, references bring their target's (formatted) display text. */
 function fieldValue(attr: Attribute, value: Value | undefined, lookup: Lookup, depth: number): XValue {
@@ -81,8 +74,18 @@ export function renderRecord(dim: Dimension, rec: DataRecord, lookup: Lookup, de
   return plainText(renderRecordRich(dim, rec, lookup, depth));
 }
 
-/** Title of a record in dialogs, messages and the log. */
-export const recordTitle = renderRecord;
+/** A record's display text (its dimension's template), by id; the id itself if the record no longer exists. */
+export function recordName(id: string, lookup: Lookup): string {
+  const rec = lookup.record(id);
+  const dim = rec && lookup.dimension(rec.dimensionId);
+  return rec && dim ? renderRecord(dim, rec, lookup) : id;
+}
+
+/** Several records by name, e.g. "inherited from A, B"; `max` shortens long lists to "A, B, C +2 more". */
+export function recordNames(ids: readonly string[], lookup: Lookup, max = Infinity): string {
+  const names = ids.map((id) => recordName(id, lookup));
+  return names.length > max ? `${names.slice(0, max).join(', ')} +${names.length - max} more` : names.join(', ');
+}
 
 /**
  * How one item of a list is shown: the list's display template over its item fields

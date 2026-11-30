@@ -1,4 +1,4 @@
-import { isEmpty, listFields, listItems, sortListItems, type Attribute, type ListItem, type Value } from '../../../domain/types';
+import { emptyValue, isEmpty, listFields, listItems, sortListItems, type Attribute, type ListItem, type Value } from '../../../domain/types';
 import { validateList } from '../../../domain/validation';
 import { useStore } from '../../../state/store';
 import { FieldInput } from './FieldInput';
@@ -29,7 +29,7 @@ export function ListEditor({ id, attr, value, onChange, disabled, invalid, recor
   const setItem = (i: number, item: ListItem) => onChange(items.map((x, j) => (j === i ? item : x)));
   const remove = (i: number) => onChange(items.filter((_, j) => j !== i));
   const add = () => {
-    const item: ListItem = Object.fromEntries(fields.map((f) => [f.id, f.dataType === 'boolean' ? false : null]));
+    const item: ListItem = Object.fromEntries(fields.map((f) => [f.id, emptyValue(f)]));
     // convenience: continue the numbering of an integer "order by" field
     const by = fields.find((f) => f.id === attr.list?.sortBy);
     if (by?.dataType === 'integer') {

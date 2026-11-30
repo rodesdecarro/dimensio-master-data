@@ -68,13 +68,17 @@ export interface Attribute {
    * a record without its own value takes its parents' value; parents that disagree are a conflict. See inheritance.ts.
    * Not used on item fields.
    */
-  inherit?: InheritConfig;
+  inherit?: HierarchyRef;
 }
 
-export interface InheritConfig {
+/** Points to a hierarchy by ids: a list attribute and its Reference item field back to the same dimension. */
+export interface HierarchyRef {
   listId: string;
   fieldId: string;
 }
+
+/** A hierarchy's id as a string, e.g. "att_ent_children.att_ent_ch_entity" (used in URLs and option values). */
+export const hierarchyKey = (ref: HierarchyRef) => `${ref.listId}.${ref.fieldId}`;
 
 export interface Dimension {
   id: string; // internal, immutable
@@ -143,6 +147,11 @@ export function deepEqual(a: unknown, b: unknown): boolean {
   const ka = Object.keys(a).filter((k) => (a as Record<string, unknown>)[k] !== undefined);
   const kb = Object.keys(b).filter((k) => (b as Record<string, unknown>)[k] !== undefined);
   return ka.length === kb.length && ka.every((k) => deepEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+
+/** The value a new record (or a new list row) starts with: Yes/No starts as No, a list as empty, the rest blank. */
+export function emptyValue(attr: Attribute): Value {
+  return attr.dataType === 'boolean' ? false : attr.dataType === 'list' ? [] : null;
 }
 
 export function isEmpty(v: Value | undefined): boolean {

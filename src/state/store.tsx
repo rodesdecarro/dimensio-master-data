@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { MasterDataRepository } from '../data/repository';
 import { seedData } from '../data/seed';
 import type { AuditEntry, ChangeContext } from '../domain/audit';
-import { makeLookup, type Lookup } from '../domain/template';
+import { makeLookup, type Lookup } from '../domain/dataIndex';
 import type { AppData, DataRecord, Dimension } from '../domain/types';
 import { can, type Permission, type User } from '../domain/users';
 import { pickUser, sessionUserId, setSessionUserId } from './session';

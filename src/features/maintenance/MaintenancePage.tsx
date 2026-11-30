@@ -6,7 +6,7 @@ export function MaintenancePage() {
   const { dimId } = useParams();
   const { data, lookup, can } = useStore();
   const dims = [...data.dimensions].sort((a, b) => a.label.localeCompare(b.label));
-  const current = data.dimensions.find((d) => d.id === dimId);
+  const current = dimId ? lookup.dimension(dimId) : undefined;
 
   if (!dimId && dims.length) return <Navigate to={`/data/${dims[0].id}`} replace />;
 

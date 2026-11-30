@@ -1,4 +1,6 @@
-import { formatValue, makeLookup, recordTitle } from './template';
+import { findHierarchy } from './hierarchy';
+import { formatValue, renderRecord } from './template';
+import { makeLookup } from './dataIndex';
 import { deepEqual, inGrid, isEmpty, newId, sortedAttributes, type AppData, type Attribute, type DataRecord, type Dimension, type Value } from './types';
 import { describeUserChange, type User } from './users';
 
@@ -81,7 +83,7 @@ export function recordEntry(
     dimensionId: dim.id,
     dimensionLabel: dim.label,
     recordId: rec.id,
-    title: recordTitle(dim, rec, lookup),
+    title: renderRecord(dim, rec, lookup),
     changes,
   });
 }
@@ -123,9 +125,8 @@ export function describeDimensionChange(before: Dimension | undefined, after: Di
     if (props.length) notes.push(`Changed ${a.key}: ${props.join(', ')}`);
     if (inGrid(o) !== inGrid(a)) notes.push(`${inGrid(a) ? 'Shown' : 'Hidden'} in grid: ${a.key}`);
     if (!deepEqual(o.inherit ?? null, a.inherit ?? null)) {
-      const h = a.inherit && after.attributes.find((x) => x.id === a.inherit!.listId);
-      const f = h && h.list?.fields.find((x) => x.id === a.inherit!.fieldId);
-      notes.push(a.inherit ? `${a.key} inherits from ${h?.key ?? '?'}.${f?.key ?? '?'}` : `${a.key} no longer inherits`);
+      const h = findHierarchy(after, a.inherit);
+      notes.push(a.inherit ? `${a.key} inherits from ${h ? `${h.list.key}.${h.field.key}` : '?'}` : `${a.key} no longer inherits`);
     }
   }
   for (const o of before.attributes) if (!after.attributes.some((a) => a.id === o.id)) notes.push(`Removed attribute ${o.key}`);

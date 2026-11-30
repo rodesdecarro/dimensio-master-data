@@ -1,5 +1,15 @@
 import { makeLookup } from './dataIndex';
-import { compareValues, listFields, listItems, type AppData, type Attribute, type DataRecord, type Dimension, type ListItem } from './types';
+import {
+  compareValues,
+  hierarchyKey,
+  listFields,
+  type AppData,
+  type Attribute,
+  type DataRecord,
+  type Dimension,
+  type HierarchyRef,
+  type ListItem,
+} from './types';
 
 /** A hierarchy is defined by a list attribute and one of its Reference fields pointing back to the same dimension. */
 export interface HierarchyDef {
@@ -30,8 +40,12 @@ export function hierarchyOptions(dim: Dimension): HierarchyDef[] {
     );
 }
 
-export function hierarchyId(h: HierarchyDef): string {
-  return `${h.list.id}.${h.field.id}`;
+export const hierarchyRef = (h: HierarchyDef): HierarchyRef => ({ listId: h.list.id, fieldId: h.field.id });
+export const hierarchyId = (h: HierarchyDef) => hierarchyKey(hierarchyRef(h));
+
+/** The dimension's hierarchy a reference (e.g. an attribute's `inherit`) points to, if it still exists. */
+export function findHierarchy(dim: Dimension, ref: HierarchyRef | undefined): HierarchyDef | undefined {
+  return ref && hierarchyOptions(dim).find((h) => h.list.id === ref.listId && h.field.id === ref.fieldId);
 }
 
 /**
@@ -53,11 +67,13 @@ export function buildHierarchy(
     topId?: string;
   } = {},
 ): TreeNode[] {
-  const records = makeLookup(data).recordsOf(dimId);
-  const byId = new Map(records.map((r) => [r.id, r]));
+  const lookup = makeLookup(data);
+  const records = lookup.recordsOf(dimId);
+  const index = lookup.links(dimId, hierarchyRef(h));
+  const childId = (item: ListItem) => item[h.field.id] as string; // childItems only holds items pointing to a record
 
-  const links = (rec: DataRecord): ListItem[] => {
-    const items = listItems(rec.values[h.list.id]).filter((i) => typeof i[h.field.id] === 'string' && byId.has(i[h.field.id] as string));
+  const links = (rec: DataRecord): readonly ListItem[] => {
+    const items = index.childItems(rec.id);
     const by = options.orderFieldId;
     return by
       ? items
@@ -67,27 +83,26 @@ export function buildHierarchy(
       : items;
   };
 
-  const childIds = new Set(records.flatMap((r) => links(r).map((i) => i[h.field.id] as string)));
   const visited = new Set<string>();
   const build = (rec: DataRecord, link: ListItem | undefined, ancestors: string[]): TreeNode => {
     visited.add(rec.id);
     const path = [...ancestors, rec.id];
     const children = links(rec).map((i): TreeNode => {
-      const childId = i[h.field.id] as string;
-      const at = path.indexOf(childId);
-      if (at >= 0) return { record: byId.get(childId)!, link: i, children: [], cycle: [...path.slice(at), childId] }; // stop here
-      return build(byId.get(childId)!, i, path);
+      const child = lookup.record(childId(i))!;
+      const at = path.indexOf(child.id);
+      if (at >= 0) return { record: child, link: i, children: [], cycle: [...path.slice(at), child.id] }; // stop here
+      return build(child, i, path);
     });
     return { record: rec, link, children };
   };
 
   if (options.topId) {
-    const top = byId.get(options.topId);
-    return top ? [build(top, undefined, [])] : [];
+    const top = lookup.record(options.topId);
+    return top?.dimensionId === dimId ? [build(top, undefined, [])] : [];
   }
 
   const sortRoots = (list: DataRecord[]) => (options.compareRoots ? [...list].sort(options.compareRoots) : list);
-  const roots = sortRoots(records.filter((r) => !childIds.has(r.id))).map((r) => build(r, undefined, []));
+  const roots = sortRoots(records.filter((r) => index.parents(r.id).length === 0)).map((r) => build(r, undefined, []));
   // records caught in a loop have no root above them: show them at the top level instead of hiding them
   for (const r of sortRoots(records.filter((x) => !visited.has(x.id)))) if (!visited.has(r.id)) roots.push(build(r, undefined, []));
   return roots;
@@ -114,16 +129,15 @@ export function findCycles(nodes: TreeNode[]): string[][] {
  * Used for the breadcrumb; a record with several parents shows one of its paths.
  */
 export function ancestorsOf(data: AppData, dimId: string, h: HierarchyDef, recordId: string): DataRecord[] {
-  const records = makeLookup(data).recordsOf(dimId);
-  const parentOf = new Map<string, DataRecord>();
-  for (const r of records)
-    for (const item of listItems(r.values[h.list.id])) {
-      const child = item[h.field.id];
-      if (typeof child === 'string' && !parentOf.has(child)) parentOf.set(child, r);
-    }
+  const lookup = makeLookup(data);
+  const index = lookup.links(dimId, hierarchyRef(h));
+  const firstParent = (id: string) => {
+    const p = index.parents(id)[0];
+    return p === undefined ? undefined : lookup.record(p);
+  };
   const path: DataRecord[] = [];
   const seen = new Set([recordId]);
-  for (let p = parentOf.get(recordId); p && !seen.has(p.id); p = parentOf.get(p.id)) {
+  for (let p = firstParent(recordId); p && !seen.has(p.id); p = firstParent(p.id)) {
     seen.add(p.id);
     path.unshift(p);
   }

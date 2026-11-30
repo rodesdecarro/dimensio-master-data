@@ -1,6 +1,6 @@
-import { hierarchyId, hierarchyOptions } from '../../../domain/hierarchy';
+import { hierarchyId, hierarchyOptions, hierarchyRef } from '../../../domain/hierarchy';
 import { canInherit, INHERITABLE } from '../../../domain/inheritance';
-import type { Attribute, Dimension } from '../../../domain/types';
+import { hierarchyKey, type Attribute, type Dimension } from '../../../domain/types';
 import type { SetAttribute } from './shared';
 
 /**
@@ -11,7 +11,7 @@ export function InheritSection({ attr, set, draft }: { attr: Attribute; set: Set
   const hierarchies = hierarchyOptions(draft);
   // still shown while set, so a setting whose hierarchy was removed can be seen and cleared
   if (!INHERITABLE.includes(attr.dataType) || (hierarchies.length === 0 && !attr.inherit)) return null;
-  const value = attr.inherit ? `${attr.inherit.listId}.${attr.inherit.fieldId}` : '';
+  const value = attr.inherit ? hierarchyKey(attr.inherit) : '';
 
   return (
     <div className="attr-inherit">
@@ -30,7 +30,7 @@ export function InheritSection({ attr, set, draft }: { attr: Attribute; set: Set
           disabled={!canInherit(attr) && !attr.inherit}
           onChange={(e) => {
             const h = hierarchies.find((x) => hierarchyId(x) === e.target.value);
-            set({ inherit: h ? { listId: h.list.id, fieldId: h.field.id } : undefined });
+            set({ inherit: h ? hierarchyRef(h) : undefined });
           }}
         >
           <option value="">— no inheritance —</option>

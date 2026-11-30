@@ -134,7 +134,7 @@ export function RecordGrid({ dimension }: { dimension: Dimension }) {
               {rows.map((row) => (
                 <tr key={row.rec.id} onClick={() => setModal({ mode: 'view', record: row.rec })}>
                   {columns.map((c) => (
-                    <GridCell key={c.id} attr={c} row={row} dimension={dimension} lookup={lookup} inheritance={inheritance} />
+                    <GridCell key={c.id} attr={c} row={row} lookup={lookup} inheritance={inheritance} />
                   ))}
                   {canEdit && (
                     <td className="actions-col">

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Modal } from '../../components/Modal';
 import { findRecordUsages } from '../../domain/integrity';
-import { recordTitle } from '../../domain/template';
+import { renderRecord } from '../../domain/template';
 import { newId, type DataRecord, type Dimension, type Values } from '../../domain/types';
 import { useStore } from '../../state/store';
 import { formatTime, HistoryList } from '../log/LogEntries';
@@ -17,12 +17,12 @@ export async function deleteRecordChecked(store: Store, dimension: Dimension, re
   if (usages.length) {
     const list = usages
       .slice(0, 10)
-      .map((u) => `• ${u.dimension.label}: ${recordTitle(u.dimension, u.record, store.lookup)} (${u.attribute.label})`)
+      .map((u) => `• ${u.dimension.label}: ${renderRecord(u.dimension, u.record, store.lookup)} (${u.attribute.label})`)
       .join('\n');
     alert(`Can't delete: this record is used by ${usages.length} other record(s):\n\n${list}`);
     return false;
   }
-  if (!confirm(`Delete "${recordTitle(dimension, rec, store.lookup)}"?`)) return false;
+  if (!confirm(`Delete "${renderRecord(dimension, rec, store.lookup)}"?`)) return false;
   await store.deleteRecord(rec.id);
   return true;
 }
@@ -56,7 +56,7 @@ export function RecordDialog({ dimension, state, onChange }: { dimension: Dimens
   if (!mode) return null;
 
   return (
-    <Modal onClose={close} title={!record ? `New ${dimension.label}` : `${dimension.label} · ${recordTitle(dimension, record, store.lookup)}`}>
+    <Modal onClose={close} title={!record ? `New ${dimension.label}` : `${dimension.label} · ${renderRecord(dimension, record, store.lookup)}`}>
       {mode === 'new' && (
         <RecordForm
           key="new"

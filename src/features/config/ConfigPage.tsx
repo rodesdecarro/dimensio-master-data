@@ -4,9 +4,9 @@ import { DimensionEditor } from './DimensionEditor';
 
 export function ConfigPage() {
   const { dimId } = useParams();
-  const { data } = useStore();
+  const { data, lookup } = useStore();
   const dims = [...data.dimensions].sort((a, b) => a.label.localeCompare(b.label));
-  const current = data.dimensions.find((d) => d.id === dimId);
+  const current = dimId ? lookup.dimension(dimId) : undefined;
 
   return (
     <div className="page">

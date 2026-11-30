@@ -1,7 +1,7 @@
-import { hierarchyOptions } from './hierarchy';
+import { findHierarchy } from './hierarchy';
 import { canInherit } from './inheritance';
-import { makeLookup, renameTemplateKeys } from './template';
-import { analyzeTemplate } from './templateLang';
+import { makeLookup } from './dataIndex';
+import { analyzeTemplate, renameTemplateFields } from './templateLang';
 import { isEmpty, KEY_PATTERN, listFields, listItems, type AppData, type Attribute, type DataRecord, type Dimension, type Value } from './types';
 import { isValidDate, validateRecord } from './validation';
 
@@ -127,24 +127,18 @@ export function renameKeysInTemplates(dim: Dimension, renames: KeyRename[]): Dim
   const top = new Map(renames.filter((r) => !r.listId).map((r) => [r.from, r.to]));
   return {
     ...dim,
-    displayTemplate: renameTemplateKeys(dim.displayTemplate, top),
+    displayTemplate: renameTemplateFields(dim.displayTemplate, top),
     attributes: dim.attributes.map((a) => {
       const inList = new Map(renames.filter((r) => r.listId === a.id).map((r) => [r.from, r.to]));
       if (!a.list?.displayTemplate || !inList.size) return a;
-      return { ...a, list: { ...a.list, displayTemplate: renameTemplateKeys(a.list.displayTemplate, inList) } };
+      return { ...a, list: { ...a.list, displayTemplate: renameTemplateFields(a.list.displayTemplate, inList) } };
     }),
   };
 }
 
 /** The dimension as it should be saved: templates follow renamed keys. Run validateDimension on the result. */
 export function prepareDimensionSave(draft: Dimension, data: AppData): Dimension {
-  return renameKeysInTemplates(
-    draft,
-    findKeyRenames(
-      data.dimensions.find((d) => d.id === draft.id),
-      draft,
-    ),
-  );
+  return renameKeysInTemplates(draft, findKeyRenames(makeLookup(data).dimension(draft.id), draft));
 }
 
 /**
@@ -154,7 +148,7 @@ export function prepareDimensionSave(draft: Dimension, data: AppData): Dimension
 export function validateDimension(draft: Dimension, data: AppData): Issues {
   const errors: string[] = [];
   const warnings: string[] = [];
-  const original = data.dimensions.find((d) => d.id === draft.id);
+  const original = makeLookup(data).dimension(draft.id);
 
   // --- dimension itself
   if (!KEY_PATTERN.test(draft.key)) errors.push('Dimension key must start with a letter or "_" and contain only letters, digits and "_".');
@@ -180,8 +174,7 @@ export function validateDimension(draft: Dimension, data: AppData): Issues {
     seenKeys.add(a.key.toLowerCase());
     checkAttribute(a, name, dimsById, errors, false);
     if (a.inherit) {
-      const h = hierarchyOptions(draft).find((x) => x.list.id === a.inherit!.listId && x.field.id === a.inherit!.fieldId);
-      if (!h) errors.push(`Attribute "${name}": "Inherit from" refers to a hierarchy that no longer exists.`);
+      if (!findHierarchy(draft, a.inherit)) errors.push(`Attribute "${name}": "Inherit from" refers to a hierarchy that no longer exists.`);
       else if (!canInherit(a)) errors.push(`Attribute "${name}": key, unique, Yes / No and list attributes can't inherit.`);
     }
   }

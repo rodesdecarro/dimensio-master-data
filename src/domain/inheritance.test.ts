@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { describeDimensionChange } from './audit';
 import { inheritanceOf } from './inheritance';
 import { validateDimension } from './integrity';
-import { makeLookup, renderRecord } from './template';
+import { recordName, recordNames, renderRecord } from './template';
+import { makeLookup } from './dataIndex';
 import { attr, children, dataset, dimension, HIERARCHY, items, record, text } from '../test/builders';
 import type { Attribute, Dimension } from './types';
 import { validateRecord } from './validation';
@@ -117,6 +118,24 @@ describe('data index (makeLookup)', () => {
     expect(lookup.recordsOf('Node').length).toBe(data.records.length);
     expect(lookup.recordsOf('nope')).toEqual([]);
     expect(lookup.inheritance(dim)).toBe(lookup.inheritance(dim));
+  });
+
+  it('indexes hierarchy links: children as stored, parents once each, in record order', () => {
+    const links = makeLookup(data).links('Node', HIERARCHY);
+    expect(links.childItems('A')).toEqual(items('B', 'C'));
+    expect(links.parents('D')).toEqual(['B', 'C']);
+    expect(links.parents('H')).toEqual(['G', 'I']);
+    expect(links.parents('A')).toEqual([]);
+    expect(links.childItems('F')).toEqual([]);
+    expect(makeLookup(data).links('Node', HIERARCHY)).toBe(links); // built once
+  });
+
+  it('names records by their template; a missing record by its id; long lists are shortened', () => {
+    const lookup = makeLookup(data);
+    expect(recordName('E', lookup)).toBe('E EUR');
+    expect(recordName('gone', lookup)).toBe('gone');
+    expect(recordNames(['A', 'C'], lookup)).toBe('A EUR, C GBP');
+    expect(recordNames(['A', 'B', 'C', 'D'], lookup, 2)).toBe('A EUR, B EUR +2 more');
   });
 
   it('is rebuilt when a copy gets new record or dimension lists', () => {

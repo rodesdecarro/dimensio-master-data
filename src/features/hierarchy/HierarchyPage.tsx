@@ -5,9 +5,27 @@ import { ancestorsOf, buildHierarchy, countNodes, findCycles, flattenTree, hiera
 import { ConfigLink } from '../../components/ConfigLink';
 import { RichText } from '../../components/RichText';
 import { SearchSelect } from '../../components/SearchSelect';
-import { compareRecords, displayTemplateOf, plainText, renderListItemRich, renderRecord, renderRecordRich } from '../../domain/template';
+import type { Lookup } from '../../domain/dataIndex';
+import { compareRecords, displayTemplateOf, plainText, recordName, renderListItemRich, renderRecord, renderRecordRich } from '../../domain/template';
 import { listFields } from '../../domain/types';
 import { useStore } from '../../state/store';
+
+/**
+ * The trees of one hierarchy, rebuilt only when the data or the selection (passed as ids) changes.
+ * `fullTree` feeds the "Top node" picker. With a top node, `roots` is built again from it rather than cut out of the
+ * whole tree, because loop markers depend on where the walk starts.
+ * Children follow the list's "Order items by"; top-level records the dimension's "Order by".
+ */
+function useTrees(lookup: Lookup, dimId: string | undefined, hId: string | undefined, topId: string | undefined) {
+  return useMemo(() => {
+    const dim = dimId ? lookup.dimension(dimId) : undefined;
+    const h = dim && hierarchyOptions(dim).find((o) => hierarchyId(o) === hId);
+    if (!dim || !h) return { fullTree: [], roots: [] };
+    const options = { orderFieldId: h.list.list?.sortBy, compareRoots: compareRecords(dim, lookup) };
+    const fullTree = buildHierarchy(lookup.data, dim.id, h, options);
+    return { fullTree, roots: topId ? buildHierarchy(lookup.data, dim.id, h, { ...options, topId }) : fullTree };
+  }, [lookup, dimId, hId, topId]);
+}
 
 /**
  * Tree view of a self-referencing list, e.g. Entity › Children.Child_Entity.
@@ -48,12 +66,7 @@ export function HierarchyPage() {
   const found = topParam ? lookup.record(topParam) : undefined;
   const top = dim && found?.dimensionId === dim.id ? found : undefined;
 
-  const buildOptions = dim && h ? { orderFieldId: h.list.list?.sortBy, compareRoots: compareRecords(dim, lookup) } : undefined;
-  const fullTree = useMemo(() => (dim && h && buildOptions ? buildHierarchy(data, dim.id, h, buildOptions) : []), [data, dim, h, lookup]); // eslint-disable-line react-hooks/exhaustive-deps
-  const roots = useMemo(
-    () => (top && dim && h && buildOptions ? buildHierarchy(data, dim.id, h, { ...buildOptions, topId: top.id }) : fullTree),
-    [fullTree, top, data, dim, h], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  const { fullTree, roots } = useTrees(lookup, dim?.id, h && hierarchyId(h), top?.id);
   const path = top && dim && h ? ancestorsOf(data, dim.id, h, top.id) : [];
   const focus = (id: string | null) => {
     update({ top: id }, true); // changing the top node is a navigation step
@@ -87,10 +100,7 @@ export function HierarchyPage() {
   const label = (n: TreeNode) => (n.link ? renderListItemRich(h.list, n.link, lookup) : renderRecordRich(dim, n.record, lookup));
   const orderField = listFields(h.list).find((f) => f.id === h.list.list?.sortBy);
   const rootOrder = dim.attributes.find((a) => a.id === dim.sortBy);
-  const name = (id: string) => {
-    const r = lookup.record(id);
-    return r ? renderRecord(dim, r, lookup) : id;
-  };
+  const name = (id: string) => recordName(id, lookup);
   const cycles = findCycles(roots);
   const loopsAllowed = !!h.field.reference?.allowCycles; // configured on the reference field: loops are valid data (graph)
 

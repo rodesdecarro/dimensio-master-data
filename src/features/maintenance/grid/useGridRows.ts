@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { matchesFilter, type Filters } from '../../../domain/filter';
-import { compareRecords, formatValue, type Lookup } from '../../../domain/template';
+import { compareRecords, formatValue } from '../../../domain/template';
+import { type Lookup } from '../../../domain/dataIndex';
 import type { Attribute, DataRecord, Dimension, Values } from '../../../domain/types';
 
 export interface GridRow {

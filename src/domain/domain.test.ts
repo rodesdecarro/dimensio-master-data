@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { testData as seedData } from '../data/testFixture';
 import { findRecordUsages, prepareDimensionSave, validateDimension } from './integrity';
-import { compareRecords, formatValue, makeLookup, renderListItem, renderRecord } from './template';
+import { compareRecords, formatValue, renderListItem, renderRecord } from './template';
+import { makeLookup } from './dataIndex';
 import { EMPTY, matchesFilter } from './filter';
 import { ancestorsOf, buildHierarchy, findCycles, flattenTree, hierarchyOptions, type TreeNode } from './hierarchy';
 import { inGrid, listFields, normalizeValues, type AppData, type Attribute, type Dimension, type ListItem } from './types';

@@ -1,5 +1,17 @@
-import { makeLookup, renderRecord } from './template';
-import { isEmpty, listFields, listItems, type AppData, type Attribute, type Dimension, type ListItem, type Value, type Values } from './types';
+import { recordName } from './template';
+import { makeLookup } from './dataIndex';
+import {
+  isEmpty,
+  listFields,
+  listItems,
+  type AppData,
+  type Attribute,
+  type Dimension,
+  type HierarchyRef,
+  type ListItem,
+  type Value,
+  type Values,
+} from './types';
 
 /** attributeId -> error message */
 export type FieldErrors = Record<string, string>;
@@ -132,7 +144,7 @@ export function validateList(attr: Attribute, value: Value | undefined, data: Ap
 
   if (recordId)
     for (const f of hierarchy) {
-      const path = findCycle(attr.id, f.id, recordId, items, data);
+      const path = findCycle({ listId: attr.id, fieldId: f.id }, dimensionId!, recordId, items, data);
       if (path) return { list: `Circular hierarchy: ${path.map((id) => describe(f, id, data)).join(' → ')}`, rows };
     }
   return { rows };
@@ -162,23 +174,19 @@ function selfReferenceLoop(attr: Attribute, value: Value | undefined, data: AppD
   return null;
 }
 
-/** Readable value for messages: references are rendered with their display template. */
+/** Readable value for messages: references show the record's name. */
 function describe(f: Attribute, v: Value | undefined, data: AppData): string {
-  if (f.dataType !== 'reference' || !f.reference) return `"${v}"`;
-  const lookup = makeLookup(data);
-  const rec = lookup.record(String(v));
-  const dim = lookup.dimension(f.reference.targetDimensionId);
-  return rec && dim ? renderRecord(dim, rec, lookup) : String(v);
+  return f.dataType === 'reference' && f.reference ? recordName(String(v), makeLookup(data)) : `"${v}"`;
 }
 
 /**
- * Path start → … → start if following list `listId` via its reference field `fieldId`
- * (using `items` for start itself) leads back to start.
+ * Path start → … → start if following the hierarchy `ref` (using `items` for start itself, as it is being edited)
+ * leads back to start.
  */
-function findCycle(listId: string, fieldId: string, start: string, items: ListItem[], data: AppData): string[] | null {
-  const { record } = makeLookup(data);
+function findCycle(ref: HierarchyRef, dimensionId: string, start: string, items: ListItem[], data: AppData): string[] | null {
+  const links = makeLookup(data).links(dimensionId, ref);
   const children = (id: string) =>
-    (id === start ? items : listItems(record(id)?.values[listId])).map((i) => i[fieldId]).filter((c): c is string => typeof c === 'string' && c !== '');
+    (id === start ? items : links.childItems(id)).map((i) => i[ref.fieldId]).filter((c): c is string => typeof c === 'string' && c !== '');
   const visited = new Set<string>();
   const walk = (id: string, path: string[]): string[] | null => {
     for (const c of children(id)) {
