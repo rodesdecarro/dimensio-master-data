@@ -25,6 +25,8 @@ src/domain/     pure logic, no React (keep it that way: a backend will reuse it)
 src/data/       repository.ts (the contract), localStorageRepository.ts, seed.ts (demo), testFixture.ts (unit tests)
 src/state/      store.tsx (useStore: data, lookup, user, can(), actions), session.ts (current user)
 src/features/   one folder per screen: config, maintenance, hierarchy, log, users
+  config/AttributeEditor.tsx   the attribute card; its sections are in config/attribute/
+  maintenance/RecordGrid.tsx   the grid; rows (search/filter/sort), cells and filters are in maintenance/grid/
 src/components/ shared UI (SearchSelect, UserMenu, RequirePermission, ConfigLink, ...)
 ```
 
@@ -35,8 +37,8 @@ src/components/ shared UI (SearchSelect, UserMenu, RequirePermission, ConfigLink
 - **AppData snapshots are never edited in place**; the store replaces them. Use the index instead of scanning arrays: `lookup.record(id)`, `lookup.recordsOf(dimId)` (shared array: copy before sorting), `lookup.values(rec)`, `lookup.inheritance(dim)`. In domain code, `makeLookup(data)` returns the cached index.
 - **Stored vs effective values.** `rec.values` is what is stored (and what the log records). Anything shown, searched, filtered or sorted uses effective values, `lookup.values(rec)`, which include inherited ones.
 - **Build attributes with `attribute({...})`** (defaults: label = key; a key is required + unique). Use `deepEqual`, not `JSON.stringify` comparisons.
-- **Adding an Attribute property:** update `types.ts`, the checks in `integrity.ts`, the log summary in `audit.ts` (`ATTRIBUTE_PROPS` / `describeDimensionChange`) and `AttributeEditor.tsx`. Presentation-only settings go in the card's DISPLAY strip; settings that change the data don't.
-- **Adding a data type:** `DATA_TYPES` and `validateValue`, `FieldInput`, `filterKind` / `matchesFilter`, `formatValueRich`, `TYPE_LABELS` in `AttributeEditor`.
+- **Adding an Attribute property:** update `types.ts`, the checks in `integrity.ts`, the log summary in `audit.ts` (`ATTRIBUTE_PROPS` / `describeDimensionChange`) and the matching section in `features/config/attribute/`. Presentation-only settings go in `DisplaySection` (the DISPLAY strip); settings that change the data don't.
+- **Adding a data type:** `DATA_TYPES` and `validateValue`, `FieldInput`, `filterKind` / `matchesFilter`, `formatValueRich`, `TYPE_LABELS` in `features/config/attribute/shared.ts`.
 - **Errors are never swallowed.** Await promises or mark them `void`; a failure nobody catches is shown to the user as a notice (`components/Notices.tsx`, installed in `main.tsx`). Catch an error only to show it better yourself (e.g. inline, like the Users screen). Rendering crashes show an error screen (`ErrorBoundary`, one per page plus one around the app).
 - **Permissions:** roles live in `domain/users.ts` (`ROLE_INFO`). The UI hides what a user can't do (`store.can`, `RequirePermission`, `ConfigLink`), but the repository check is the one that counts.
 - **Tests:** unit tests use `testFixture.ts`, never the demo seed, so the demo can change freely. `seed.test.ts` checks the demo's integrity; update it when the demo changes.
