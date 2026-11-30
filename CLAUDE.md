@@ -27,6 +27,7 @@ src/state/      store.tsx (useStore: data, lookup, user, can(), actions), sessio
 src/features/   one folder per screen: config, maintenance, hierarchy, log, users
   config/AttributeEditor.tsx   the attribute card; its sections are in config/attribute/
   maintenance/RecordGrid.tsx   the grid; rows (search/filter/sort), cells and filters are in maintenance/grid/
+src/test/       builders.ts: small builders for test scenarios (dimension, attributes, records)
 src/components/ shared UI (SearchSelect, UserMenu, RequirePermission, ConfigLink, ...)
 ```
 
@@ -41,7 +42,7 @@ src/components/ shared UI (SearchSelect, UserMenu, RequirePermission, ConfigLink
 - **Adding a data type:** `DATA_TYPES` and `validateValue`, `FieldInput`, `filterKind` / `matchesFilter`, `formatValueRich`, `TYPE_LABELS` in `features/config/attribute/shared.ts`.
 - **Errors are never swallowed.** Await promises or mark them `void`; a failure nobody catches is shown to the user as a notice (`components/Notices.tsx`, installed in `main.tsx`). Catch an error only to show it better yourself (e.g. inline, like the Users screen). Rendering crashes show an error screen (`ErrorBoundary`, one per page plus one around the app).
 - **Permissions:** roles live in `domain/users.ts` (`ROLE_INFO`). The UI hides what a user can't do (`store.can`, `RequirePermission`, `ConfigLink`), but the repository check is the one that counts.
-- **Tests:** unit tests use `testFixture.ts`, never the demo seed, so the demo can change freely. `seed.test.ts` checks the demo's integrity; update it when the demo changes.
+- **Tests:** start a bug fix with a failing test. Build its scenario with `src/test/builders.ts` (`dimension`, `text`/`ref`/`list`/`children`, `record`, `dataset`; values are written by key); use `testFixture.ts` when you need the bigger realistic data. Never use the demo seed in unit tests, so the demo can change freely. `seed.test.ts` checks the demo's integrity; update it when the demo changes.
 
 ## Deliberate behaviour (don't "fix" it)
 

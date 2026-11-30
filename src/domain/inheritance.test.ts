@@ -3,37 +3,21 @@ import { describeDimensionChange } from './audit';
 import { inheritanceOf } from './inheritance';
 import { validateDimension } from './integrity';
 import { makeLookup, renderRecord } from './template';
-import { attribute, type AppData, type Attribute, type DataRecord, type Dimension, type Values } from './types';
+import { attr, children, dataset, dimension, HIERARCHY, items, record, text } from '../test/builders';
+import type { Attribute, Dimension } from './types';
 import { validateRecord } from './validation';
-
-const ts = '2026-11-30T00:00:00.000Z';
-const field = (id: string, key: string, dataType: Attribute['dataType'], order: number, extra: Partial<Attribute> = {}): Attribute =>
-  attribute({ id, key, dataType, order, ...extra });
 
 /** Node: Code (key), Currency (inherits down Children), Children list → Node. */
 function makeDim(currency: Partial<Attribute> = {}, allowCycles = false): Dimension {
-  return {
-    id: 'dim_n',
-    key: 'Node',
-    label: 'Node',
-    description: '',
-    displayTemplate: '{Code} {Currency}',
-    attributes: [
-      field('code', 'Code', 'string', 1, { isKey: true }),
-      field('cur', 'Currency', 'string', 2, { required: true, inherit: { listId: 'ch', fieldId: 'ch_n' }, ...currency }),
-      field('ch', 'Children', 'list', 3, {
-        list: { fields: [field('ch_n', 'Child', 'reference', 1, { reference: { targetDimensionId: 'dim_n', allowCycles } })] },
-      }),
-    ],
-  };
+  return dimension(
+    'Node',
+    [text('Code', { isKey: true }), text('Currency', { required: true, inherit: HIERARCHY, ...currency }), children('Node', { allowCycles })],
+    {
+      displayTemplate: '{Code} {Currency}',
+    },
+  );
 }
-const node = (code: string, cur: string | null, children: string[] = []): DataRecord => ({
-  id: code,
-  dimensionId: 'dim_n',
-  createdAt: ts,
-  updatedAt: ts,
-  values: { code, cur, ch: children.map((c) => ({ ch_n: c })) } as Values,
-});
+const node = (code: string, currency: string | null, kids: string[] = []) => record('Node', code, { Code: code, Currency: currency, Children: items(...kids) });
 
 //   A (EUR) ─┬─ B ─┬─ D        D has two parents: B (EUR, from A) and C (GBP) → conflict
 //            │     └─ E        E inherits EUR from A through B
@@ -41,21 +25,16 @@ const node = (code: string, cur: string | null, children: string[] = []): DataRe
 //   F (no currency, no parent)
 //   G (EUR) ─ H ; I (EUR) ─ H  H's parents agree → inherited, both sources
 const dim = makeDim();
-const data: AppData = {
-  dimensions: [dim],
-  records: [
-    node('A', 'EUR', ['B', 'C']),
-    node('B', null, ['D', 'E']),
-    node('C', 'GBP', ['D']),
-    node('D', null),
-    node('E', null),
-    node('F', null),
+const data = dataset(
+  [dim],
+  [node('A', 'EUR', ['B', 'C']), node('B', null, ['D', 'E']), node('C', 'GBP', ['D']), node('D', null), node('E', null), node('F', null)].concat([
     node('G', 'EUR', ['H']),
     node('I', 'EUR', ['H']),
     node('H', null),
-  ],
-};
-const cur = dim.attributes[1];
+  ]),
+);
+const rec = (id: string) => data.records.find((r) => r.id === id)!;
+const cur = attr(dim, 'Currency');
 const inh = inheritanceOf(data, dim);
 const resolve = (id: string, own: string | null = null) => inh.resolve(cur, own, id);
 
@@ -78,7 +57,7 @@ describe('inherited attributes', () => {
       ['EUR', ['A']],
       ['GBP', ['C']],
     ]);
-    expect(inh.effectiveValues(data.records.find((r) => r.id === 'D')!.values, 'D').cur).toBeNull();
+    expect(inh.effectiveValues(rec('D').values, 'D').Currency).toBeNull();
   });
 
   it('parents that agree merge their sources', () => {
@@ -91,49 +70,37 @@ describe('inherited attributes', () => {
 
   it('templates and lookups use the effective value', () => {
     const lookup = makeLookup(data);
-    expect(
-      renderRecord(
-        dim,
-        data.records.find((r) => r.id === 'E')!,
-        lookup,
-      ),
-    ).toBe('E EUR');
-    expect(
-      renderRecord(
-        dim,
-        data.records.find((r) => r.id === 'D')!,
-        lookup,
-      ),
-    ).toBe('D '); // conflict: empty
+    expect(renderRecord(dim, rec('E'), lookup)).toBe('E EUR');
+    expect(renderRecord(dim, rec('D'), lookup)).toBe('D '); // conflict: empty
   });
 
   it('validation: an inherited value satisfies "required"; a conflict or nothing does not', () => {
-    const v = (id: string) => validateRecord(dim, data.records.find((r) => r.id === id)!.values, data, id);
+    const v = (id: string) => validateRecord(dim, rec(id).values, data, id);
     expect(v('E')).toEqual({});
     expect(v('H')).toEqual({});
-    expect(v('D').cur).toMatch(/^Parents disagree \("EUR" vs "GBP"\)/);
-    expect(v('F').cur).toBe('Required');
-    expect(validateRecord(dim, { code: 'D', cur: 'USD', ch: [] }, data, 'D')).toEqual({}); // an override settles it
+    expect(v('D').Currency).toMatch(/^Parents disagree \("EUR" vs "GBP"\)/);
+    expect(v('F').Currency).toBe('Required');
+    expect(validateRecord(dim, { Code: 'D', Currency: 'USD', Children: [] }, data, 'D')).toEqual({}); // an override settles it
   });
 
   it('a conflict is not an error when the attribute is optional', () => {
     const optional = makeDim({ required: false });
     const d2 = { ...data, dimensions: [optional] };
-    expect(validateRecord(optional, d2.records.find((r) => r.id === 'D')!.values, d2, 'D')).toEqual({});
+    expect(validateRecord(optional, rec('D').values, d2, 'D')).toEqual({});
   });
 
   it('stops at loops in hierarchies that allow them', () => {
     const loopDim = makeDim({}, true);
-    const loop: AppData = { dimensions: [loopDim], records: [node('X', null, ['Y']), node('Y', null, ['X']), node('Z', 'CHF', ['X'])] };
+    const loop = dataset([loopDim], [node('X', null, ['Y']), node('Y', null, ['X']), node('Z', 'CHF', ['X'])]);
     const i = inheritanceOf(loop, loopDim);
-    expect(i.resolve(loopDim.attributes[1], null, 'Y')).toEqual({ kind: 'inherited', value: 'CHF', sources: ['Z'] });
+    expect(i.resolve(attr(loopDim, 'Currency'), null, 'Y')).toEqual({ kind: 'inherited', value: 'CHF', sources: ['Z'] });
   });
 
   it('configuration: only non-key, non-unique attributes on an existing hierarchy can inherit', () => {
     const errs = (d: Dimension) => validateDimension(d, { dimensions: [], records: [] }).errors;
     expect(errs(dim)).toEqual([]);
     expect(errs(makeDim({ unique: true }))).toEqual([expect.stringContaining("can't inherit")]);
-    expect(errs(makeDim({ inherit: { listId: 'ch', fieldId: 'nope' } }))).toEqual([expect.stringContaining('no longer exists')]);
+    expect(errs(makeDim({ inherit: { listId: 'Children', fieldId: 'nope' } }))).toEqual([expect.stringContaining('no longer exists')]);
   });
 
   it('the log notes inheritance changes', () => {
@@ -147,7 +114,7 @@ describe('data index (makeLookup)', () => {
     const lookup = makeLookup(data);
     expect(makeLookup(data)).toBe(lookup);
     expect(lookup.record('E')?.id).toBe('E');
-    expect(lookup.recordsOf('dim_n').length).toBe(data.records.length);
+    expect(lookup.recordsOf('Node').length).toBe(data.records.length);
     expect(lookup.recordsOf('nope')).toEqual([]);
     expect(lookup.inheritance(dim)).toBe(lookup.inheritance(dim));
   });
