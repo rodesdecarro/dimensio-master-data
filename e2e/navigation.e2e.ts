@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signInAs, tabs } from './helpers';
+import { openRecord, signInAs, tabs } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await signInAs(page, 'admin');
@@ -86,8 +86,9 @@ test('back / forward arrows follow the app history', async ({ page }) => {
 test('a link from the Log opens the record in Maintenance', async ({ page }) => {
   // make a change so the Log has a record entry
   await page.goto('/data/dim_account');
-  await page.locator('.grid tbody tr', { hasText: 'Revenue' }).getByRole('button', { name: 'Edit' }).click();
-  await page.getByRole('dialog').getByLabel(/^Name/).fill('Sales revenue');
+  const dialog = await openRecord(page, 'Revenue');
+  await dialog.getByRole('button', { name: 'Edit' }).click();
+  await dialog.getByLabel(/^Name/).fill('Sales revenue');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await page.keyboard.press('Escape');
 

@@ -42,13 +42,18 @@ test('edit a record, and the change shows in the grid and the Log', async ({ pag
 
 test('delete a record; a record that others use cannot be deleted', async ({ page }) => {
   // Revenue is a child of Gross profit
+  let dialog = await openRecord(page, 'Revenue');
   acceptNextDialog(page); // the "can't delete" alert
-  await row(page, 'Revenue').getByRole('button', { name: 'Delete' }).click();
-  await expect(row(page, 'Revenue')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+  await expect(dialog).toBeVisible(); // still there
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(row(page, 'Revenue').first()).toBeVisible();
 
   // Net income is not used anywhere
+  dialog = await openRecord(page, 'Net income');
   acceptNextDialog(page); // "Delete …?"
-  await row(page, 'Net income').getByRole('button', { name: 'Delete' }).click();
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(row(page, 'Net income')).toHaveCount(0);
   await expect(page.getByText('8 record(s)')).toBeVisible();
 });
@@ -72,13 +77,16 @@ test('a long grid renders only the rows on screen; scrolling or searching brings
   await expect(page.getByText('100 record(s)')).toBeVisible();
   await expect(row(page, 'BU_CORP_CH')).toBeVisible();
   expect(await page.locator('.grid tbody tr').count()).toBeLessThan(60);
+  // the grid scrolls in its own frame, which fits in the window: its horizontal scrollbar is always in view
+  const frame = await page.locator('.table-wrap').boundingBox();
+  expect(frame!.y + frame!.height).toBeLessThanOrEqual(700);
   await expect(row(page, 'PC_US_PET_MKT')).toHaveCount(0); // further down: not rendered yet
 
-  await page.locator('.content').evaluate((c) => (c.scrollTop = c.scrollHeight));
+  await page.locator('.table-wrap').evaluate((c) => (c.scrollTop = c.scrollHeight)); // the grid scrolls in its own frame
   await expect(row(page, 'BU_CORP_CH')).toHaveCount(0);
   await expect(page.locator('.grid tbody tr:not(.spacer)').last()).toBeVisible();
 
-  await page.locator('.content').evaluate((c) => (c.scrollTop = 0));
+  await page.locator('.table-wrap').evaluate((c) => (c.scrollTop = 0));
   await searchFor(page, 'PC_US_PET_MKT');
   await expect(row(page, 'PC_US_PET_MKT')).toBeVisible();
 });

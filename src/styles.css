@@ -156,10 +156,19 @@ table.grid { border-collapse: collapse; width: 100%; }
 .grid tbody tr:last-child td { border-bottom: none; }
 .grid td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .grid td { white-space: nowrap; }
-.grid td .cell { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; }
+.grid td .cell { max-width: 30rem; overflow: hidden; text-overflow: ellipsis; }
 .grid tr.spacer td { padding: 0; border: none; }
 .grid .actions-col { width: 1%; white-space: nowrap; text-align: right; }
 .grid-section > .small, .content > p.small { margin-top: 0.6rem; }
+/* the maintenance grid: columns as wide as their contents, an empty last column takes the rest of the width; it fills the page height
+   and scrolls both ways, so its horizontal scrollbar stays in view; the column headers stay at the top (a sticky
+   header loses its collapsed border, hence the inset shadow) */
+.grid-section { display: flex; flex-direction: column; height: 100%; }
+.grid-section > * { flex-shrink: 0; }
+.grid-section > .table-wrap { flex: 0 1 auto; min-height: 12rem; overflow: auto; }
+.grid .filler { width: 100%; padding: 0; }
+.grid-section .grid thead { position: sticky; top: 0; z-index: 1; }
+.grid-section .grid thead th { box-shadow: inset 0 -1px 0 var(--border); }
 .grid tr.filter-row th { background: var(--panel); text-transform: none; letter-spacing: 0; padding: 0.35rem 0.5rem; font-weight: normal; vertical-align: top; }
 .grid tr.filter-row input, .grid tr.filter-row select { padding: 0.25rem 0.4rem; font-size: 0.85rem; min-width: 90px; }
 .filter-range { display: flex; gap: 0.25rem; }

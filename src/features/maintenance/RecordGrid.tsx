@@ -3,12 +3,12 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ConfigLink } from '../../components/ConfigLink';
 import { useVisibleRange } from '../../components/useVisibleRange';
 import { isActive, type ColumnFilter, type Filters } from '../../domain/filter';
-import { inGrid, sortedAttributes, type DataRecord, type Dimension } from '../../domain/types';
+import { inGrid, sortedAttributes, type Dimension } from '../../domain/types';
 import { useStore } from '../../state/store';
 import { FilterCell } from './grid/FilterCell';
 import { GridCell } from './grid/GridCell';
 import { useGridRows, type GridSort } from './grid/useGridRows';
-import { deleteRecordChecked, RecordDialog, type DialogState } from './RecordDialog';
+import { RecordDialog, type DialogState } from './RecordDialog';
 
 /** Height of one grid row in px. Rows are one line high, so only the ones on screen need rendering. */
 const ROW_HEIGHT = 40;
@@ -17,7 +17,7 @@ const ROW_HEIGHT = 40;
  * A column's minimum width, from its longest value (capped: longer values end in "…"). Only the rows on screen are
  * rendered, so without it columns would change width while scrolling.
  */
-const columnWidth = (chars: number) => `${(Math.min(chars, 32) * 0.4 + 1.5).toFixed(1)}rem`;
+const columnWidth = (chars: number) => `${(Math.min(chars, 70) * 0.4 + 1.5).toFixed(1)}rem`;
 
 /** The maintenance grid of one dimension: toolbar (search, filters, + New), the table and the record dialog. Parts in ./grid/. */
 export function RecordGrid({ dimension }: { dimension: Dimension }) {
@@ -62,15 +62,10 @@ export function RecordGrid({ dimension }: { dimension: Dimension }) {
 
   const bodyRef = useRef<HTMLTableSectionElement>(null);
   const { start, end } = useVisibleRange(bodyRef, rows.length, ROW_HEIGHT);
-  const colSpan = columns.length + (canEdit ? 1 : 0);
 
   const setFilter = (attrId: string, f: ColumnFilter) => setFilters((all) => ({ ...all, [attrId]: f }));
 
   const toggleSort = (attrId: string) => setSort((s) => (s?.attrId !== attrId ? { attrId, dir: 1 } : s.dir === 1 ? { attrId, dir: -1 } : null));
-
-  const remove = async (rec: DataRecord) => {
-    if ((await deleteRecordChecked(store, dimension, rec)) && modal && modal.mode !== 'new' && modal.record.id === rec.id) setModal(null);
-  };
 
   return (
     <section className="grid-section">
@@ -131,7 +126,7 @@ export function RecordGrid({ dimension }: { dimension: Dimension }) {
                     {sort?.attrId === c.id && <span className="sort">{sort.dir === 1 ? ' ▲' : ' ▼'}</span>}
                   </th>
                 ))}
-                {canEdit && <th className="actions-col" />}
+                <th className="filler" />
               </tr>
               {showFilters && (
                 <tr className="filter-row">
@@ -140,45 +135,24 @@ export function RecordGrid({ dimension }: { dimension: Dimension }) {
                       <FilterCell attr={c} filter={filters[c.id]} onChange={(f) => setFilter(c.id, f)} />
                     </th>
                   ))}
-                  {canEdit && <th className="actions-col" />}
+                  <th className="filler" />
                 </tr>
               )}
             </thead>
             <tbody ref={bodyRef}>
-              {start > 0 && <Spacer height={start * ROW_HEIGHT} colSpan={colSpan} />}
+              {start > 0 && <Spacer height={start * ROW_HEIGHT} colSpan={columns.length + 1} />}
               {rows.slice(start, end).map((row) => (
                 <tr key={row.rec.id} style={{ height: ROW_HEIGHT }} onClick={() => setModal({ mode: 'view', record: row.rec })}>
                   {columns.map((c) => (
                     <GridCell key={c.id} attr={c} row={row} lookup={lookup} inheritance={inheritance} />
                   ))}
-                  {canEdit && (
-                    <td className="actions-col">
-                      <button
-                        className="link"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setModal({ mode: 'edit', record: row.rec });
-                        }}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        className="link danger"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void remove(row.rec);
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  )}
+                  <td className="filler" />
                 </tr>
               ))}
-              {end < rows.length && <Spacer height={(rows.length - end) * ROW_HEIGHT} colSpan={colSpan} />}
+              {end < rows.length && <Spacer height={(rows.length - end) * ROW_HEIGHT} colSpan={columns.length + 1} />}
               {rows.length === 0 && (
                 <tr className="no-hover">
-                  <td colSpan={colSpan} className="empty">
+                  <td colSpan={columns.length + 1} className="empty">
                     {search || activeFilters ? 'No records match your search or filters.' : 'No records yet.'}
                   </td>
                 </tr>

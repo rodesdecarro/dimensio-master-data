@@ -8,7 +8,6 @@ test('viewer: sees Maintenance and Hierarchy only, and cannot change anything', 
   await expect(tabs(page)).toHaveText(['Maintenance', 'Hierarchy']);
   await expect(page.getByRole('button', { name: 'Import JSON' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '+ New' })).toHaveCount(0);
-  await expect(row(page, 'Revenue').getByRole('button', { name: 'Edit' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Open in Configuration' })).toHaveCount(0);
 
   const dialog = await openRecord(page, 'Revenue');
@@ -30,7 +29,7 @@ test('editor: edits records and sees the Log, but not Configuration or Users', a
 
   await expect(tabs(page)).toHaveText(['Maintenance', 'Hierarchy', 'Log']);
   await expect(page.getByRole('button', { name: '+ New' })).toBeVisible();
-  await expect(row(page, 'Revenue').getByRole('button', { name: 'Edit' })).toBeVisible();
+  await expect(row(page, 'Revenue').getByRole('button')).toHaveCount(0); // no buttons in the grid: records open in the dialog
   await expect(page.getByRole('button', { name: 'Reset demo' })).toHaveCount(0);
 
   const dialog = await openRecord(page, 'Revenue');

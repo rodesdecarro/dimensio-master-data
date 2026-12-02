@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { acceptNextDialog, row, signInAs } from './helpers';
+import { acceptNextDialog, openRecord, row, signInAs } from './helpers';
 
 test('a change the repository refuses shows a notice instead of failing silently', async ({ page }) => {
   await signInAs(page, 'editor');
@@ -16,8 +16,9 @@ test('a change the repository refuses shows a notice instead of failing silently
     localStorage.setItem('dimensio.users.v1', JSON.stringify(demoted));
   });
 
+  const dialog = await openRecord(page, 'Net income');
   acceptNextDialog(page);
-  await row(page, 'Net income').getByRole('button', { name: 'Delete' }).click();
+  await dialog.getByRole('button', { name: 'Delete' }).click();
   const notice = page.getByRole('alert');
   await expect(notice).toContainText("Data editor (Viewer) isn't allowed to do this.");
   await expect(row(page, 'Net income')).toBeVisible();
