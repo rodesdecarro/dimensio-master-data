@@ -1,8 +1,9 @@
 import { findHierarchy } from './hierarchy';
 import { canInherit } from './inheritance';
 import { makeLookup } from './dataIndex';
+import { fieldPathChecker } from './template';
 import { analyzeTemplate, renameTemplateFields } from './templateLang';
-import { isEmpty, KEY_PATTERN, listFields, listItems, type AppData, type Attribute, type DataRecord, type Dimension, type Value } from './types';
+import { deepEqual, isEmpty, KEY_PATTERN, listFields, listItems, type AppData, type Attribute, type DataRecord, type Dimension, type Value } from './types';
 import { isValidDate, validateRecord } from './validation';
 
 export interface Issues {
@@ -87,12 +88,21 @@ function checkAttribute(a: Attribute, name: string, dimsById: Map<string, Dimens
     }
     if (a.list?.sortBy && !fields.some((f) => f.id === a.list!.sortBy))
       errors.push(`Attribute "${name}": "Order items by" refers to an item field that no longer exists.`);
-    for (const e of analyzeTemplate(
-      a.list?.displayTemplate ?? '',
-      fields.map((f) => f.key),
-    ).errors)
-      errors.push(`Attribute "${name}" display template: ${e}`);
   }
+}
+
+/**
+ * Problems in a dimension's display template and its lists' item templates. Paths through references
+ * ({Child_Entity.Currency.Code}) are checked against `dimension`, the configuration they would run with.
+ */
+function templateIssues(dim: Dimension, dimension: (id: string) => Dimension | undefined): string[] {
+  const own = analyzeTemplate(dim.displayTemplate ?? '', fieldPathChecker(dim.attributes, dimension)).errors.map((e) => `Display template: ${e}`);
+  const lists = dim.attributes
+    .filter((a) => a.list?.displayTemplate)
+    .flatMap((a) =>
+      analyzeTemplate(a.list!.displayTemplate!, fieldPathChecker(listFields(a), dimension)).errors.map((e) => `Attribute "${a.key}" display template: ${e}`),
+    );
+  return [...own, ...lists];
 }
 
 export interface KeyRename {
@@ -119,36 +129,70 @@ export function findKeyRenames(original: Dimension | undefined, draft: Dimension
 }
 
 /**
- * Templates only use keys of their own dimension (or of their own list's item fields), so a key rename only
- * rewrites this dimension's display template and its lists' display templates.
+ * A path with renamed keys swapped in: each step is resolved against the configuration as saved (old keys) and, if
+ * its attribute (by id) was renamed, takes the new key. Steps after an unknown one are left alone.
  */
-export function renameKeysInTemplates(dim: Dimension, renames: KeyRename[]): Dimension {
-  if (!renames.length) return dim;
-  const top = new Map(renames.filter((r) => !r.listId).map((r) => [r.from, r.to]));
+function renamePath(path: string, attrs: Attribute[], dimension: (id: string) => Dimension | undefined, newKeys: Map<string, string>): string {
+  const parts = path.split('.');
+  let fields = attrs;
+  for (let i = 0; i < parts.length; i++) {
+    const attr = fields.find((a) => a.key === parts[i]);
+    if (!attr) break;
+    parts[i] = newKeys.get(attr.id) ?? parts[i];
+    const target = attr.reference && dimension(attr.reference.targetDimensionId);
+    if (!target) break;
+    fields = target.attributes;
+  }
+  return parts.join('.');
+}
+
+/** `dim` with its display template and list item templates following renamed keys (resolved against `saved`). */
+function followRenames(dim: Dimension, saved: Dimension, dimension: (id: string) => Dimension | undefined, newKeys: Map<string, string>): Dimension {
+  const rewrite = (template: string, attrs: Attribute[]) => renameTemplateFields(template, (path) => renamePath(path, attrs, dimension, newKeys));
   return {
     ...dim,
-    displayTemplate: renameTemplateFields(dim.displayTemplate, top),
+    displayTemplate: rewrite(dim.displayTemplate, saved.attributes),
     attributes: dim.attributes.map((a) => {
-      const inList = new Map(renames.filter((r) => r.listId === a.id).map((r) => [r.from, r.to]));
-      if (!a.list?.displayTemplate || !inList.size) return a;
-      return { ...a, list: { ...a.list, displayTemplate: renameTemplateFields(a.list.displayTemplate, inList) } };
+      if (!a.list?.displayTemplate) return a;
+      const savedList = saved.attributes.find((x) => x.id === a.id);
+      const template = rewrite(a.list.displayTemplate, listFields(savedList ?? a));
+      return template === a.list.displayTemplate ? a : { ...a, list: { ...a.list, displayTemplate: template } };
     }),
   };
 }
 
-/** The dimension as it should be saved: templates follow renamed keys. Run validateDimension on the result. */
-export function prepareDimensionSave(draft: Dimension, data: AppData): Dimension {
-  return renameKeysInTemplates(draft, findKeyRenames(makeLookup(data).dimension(draft.id), draft));
+/**
+ * What to save for a dimension draft: the draft, with its templates following renamed keys, then every other
+ * dimension whose templates name a renamed key through a path (e.g. Entity's {Entity_Category.ID} when Entity
+ * Category's ID is renamed). Save them together (saveDimensions); run validateDimension(first, data, rest) first.
+ */
+export function prepareDimensionSave(draft: Dimension, data: AppData): Dimension[] {
+  const lookup = makeLookup(data);
+  const saved = lookup.dimension(draft.id);
+  const renames = findKeyRenames(saved, draft);
+  if (!saved || !renames.length) return [draft];
+  const newKeys = new Map(renames.map((r) => [r.attributeId, r.to]));
+  const others = data.dimensions
+    .filter((d) => d.id !== draft.id)
+    .flatMap((d) => {
+      const updated = followRenames(d, d, lookup.dimension, newKeys);
+      return deepEqual(updated, d) ? [] : [updated];
+    });
+  return [followRenames(draft, saved, lookup.dimension, newKeys), ...others];
 }
 
 /**
- * Checks a dimension configuration before saving.
- * Rule for existing data: the change is only allowed if every existing record stays valid.
+ * Checks a dimension configuration before saving. `updated` are other dimensions saved with it (their templates
+ * following renamed keys, see prepareDimensionSave).
+ * Rule for existing data: the change is only allowed if every existing record stays valid, and every other
+ * dimension's templates keep working (they may use this dimension's attributes through paths).
  */
-export function validateDimension(draft: Dimension, data: AppData): Issues {
+export function validateDimension(draft: Dimension, data: AppData, updated: Dimension[] = []): Issues {
   const errors: string[] = [];
   const warnings: string[] = [];
   const original = makeLookup(data).dimension(draft.id);
+  const savedById = new Map(data.dimensions.map((d) => [d.id, d]));
+  const dimsById = new Map([...data.dimensions, ...updated, draft].map((d) => [d.id, d])); // the configuration after saving
 
   // --- dimension itself
   if (!KEY_PATTERN.test(draft.key)) errors.push('Dimension key must start with a letter or "_" and contain only letters, digits and "_".');
@@ -157,16 +201,11 @@ export function validateDimension(draft: Dimension, data: AppData): Issues {
   if (!draft.label.trim()) errors.push('Dimension label is required.');
   if (draft.attributes.length === 0) warnings.push('The dimension has no attributes.');
   else if (!draft.attributes.some((a) => a.isKey)) warnings.push('No attribute is marked as key.');
-  for (const e of analyzeTemplate(
-    draft.displayTemplate ?? '',
-    draft.attributes.map((a) => a.key),
-  ).errors)
-    errors.push(`Display template: ${e}`);
+  errors.push(...templateIssues(draft, (id) => dimsById.get(id)));
   if (draft.sortBy && !draft.attributes.some((a) => a.id === draft.sortBy)) errors.push('"Order by" refers to an attribute that no longer exists.');
 
   // --- attributes
   const seenKeys = new Set<string>();
-  const dimsById = new Map([...data.dimensions, draft].map((d) => [d.id, d])); // draft wins (self-reference)
   for (const a of draft.attributes) {
     const name = a.key || '(no key)';
     if (!KEY_PATTERN.test(a.key)) errors.push(`Attribute "${name}": key must start with a letter or "_" and contain only letters, digits and "_".`);
@@ -178,6 +217,15 @@ export function validateDimension(draft: Dimension, data: AppData): Issues {
       else if (!canInherit(a)) errors.push(`Attribute "${name}": key, unique, Yes / No and list attributes can't inherit.`);
     }
   }
+
+  // --- other dimensions' templates: only problems this change introduces
+  for (const other of dimsById.values()) {
+    if (other.id === draft.id) continue;
+    const before = new Set(templateIssues(savedById.get(other.id) ?? other, (id) => savedById.get(id)));
+    for (const e of templateIssues(other, (id) => dimsById.get(id)))
+      if (!before.has(e)) errors.push(`${other.label} › ${e} (this change breaks it: keep the attribute, or change that template first)`);
+  }
+  if (updated.length) warnings.push(`Display templates of ${updated.map((d) => d.label).join(', ')} use renamed keys and are updated too.`);
 
   // --- impact on existing configuration and data
   if (original) {

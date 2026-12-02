@@ -76,3 +76,26 @@ test('"New line" starts a field on a new row of the record form, whatever its wi
   expect(active!.x).toBe(id!.x);
   expect(active!.width).toBe(id!.width);
 });
+
+test("renaming a key that another dimension's template reaches through a path updates that template too", async ({ page }) => {
+  await signInAs(page, 'admin');
+  const dialogs: string[] = [];
+  page.on('dialog', (d) => {
+    dialogs.push(d.message());
+    void d.accept(); // "Please confirm: … renamed …"
+  });
+
+  // Entity's template colours the ID with {SWITCH(Type.Code, …)}; rename Entity Type's Code
+  await page.goto('/config/dim_entity_type');
+  await page.locator('.attr-card:not(.nested) input[value="Code"]').first().fill('Type_Code');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Unsaved changes')).toHaveCount(0);
+  expect(dialogs.join('\n')).toContain('Display templates of Entity use renamed keys and are updated too.');
+
+  await page.goto('/config/dim_entity');
+  await expect(page.getByLabel('Display template', { exact: true })).toHaveValue(/SWITCH\(Type\.Type_Code, "PC", "blue"/);
+
+  // and it still works: profit center IDs are blue
+  await page.goto('/hierarchy?dim=dim_entity&top=rec_ent_CS_FR_FOOD');
+  await expect(page.locator('.tree-label').getByText('(PC_FR_FOOD_MKT)', { exact: true })).toHaveCSS('color', 'rgb(29, 78, 216)');
+});

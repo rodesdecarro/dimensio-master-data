@@ -7,9 +7,11 @@
  *   - \{ \} \[ \] \\   literal characters
  *
  * Formulas: numbers, "text" (use "" for a quote), field keys, TRUE/FALSE, operators = <> < > <= >= & + - * /,
- * functions IF IFS AND OR NOT ISBLANK ROUND ABS UPPER LOWER (case-insensitive).
- * A Reference field shows its target's display text, but compares (and calculates) by the target's key:
- * {IF(Entity_Category = 4, "teal", "gray")} works whatever the category is called.
+ * functions IF IFS SWITCH AND OR NOT ISBLANK ROUND ABS UPPER LOWER (case-insensitive).
+ * A Reference field is its target's display text. A path reads an attribute of the record it points to, through as
+ * many references as needed: {Child_Entity.Alias}, {Child_Entity.Currency.Code}. So a colour can depend on the
+ * category's ID whatever the category is called: {SWITCH(Entity_Category.ID, 1, "blue", 2, "teal", "gray")}.
+ * Paths are resolved by the caller (FieldResolver); this file only reads them as dotted names.
  *
  * Safety: templates are parsed into styled segments and never into HTML; field values are never parsed as markup.
  */
@@ -48,26 +50,19 @@ export function toColor(name: string): string | undefined {
 
 // ---------- formula values ----------
 
-type Scalar = number | boolean | string;
-/**
- * Rich values come from reference fields (which render with their own, possibly formatted, template). `key` is the
- * referenced record's key: comparisons and arithmetic use it instead of the displayed text.
- */
-export type XValue = Scalar | { rich: Rich; key?: Scalar };
+/** Rich values come from reference fields (which render with their own, possibly formatted, template). */
+export type XValue = number | boolean | string | { rich: Rich };
 
 export class FormulaError extends Error {}
 
-const isRich = (v: XValue): v is { rich: Rich; key?: Scalar } => typeof v === 'object';
-/** What a comparison or a calculation sees: a reference's key, anything else as is. */
-const keyOf = (v: XValue): XValue => (isRich(v) && v.key !== undefined ? v.key : v);
+const isRich = (v: XValue): v is { rich: Rich } => typeof v === 'object';
 export function toText(v: XValue): string {
   if (isRich(v)) return plainText(v.rich);
   if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
   if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(12)));
   return v;
 }
-function toNumber(x: XValue, what: string): number {
-  const v = keyOf(x);
+function toNumber(v: XValue, what: string): number {
   if (typeof v === 'number') return v;
   if (typeof v === 'boolean') return v ? 1 : 0;
   const t = toText(v).trim();
@@ -81,8 +76,7 @@ function truthy(v: XValue): boolean {
   return t !== '' && t !== 'FALSE' && t !== '0';
 }
 const numeric = (v: XValue) => typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)));
-function compare(x: XValue, y: XValue): number {
-  const [a, b] = [keyOf(x), keyOf(y)];
+function compare(a: XValue, b: XValue): number {
   if (numeric(a) && numeric(b)) return toNumber(a, '') - toNumber(b, '');
   if (typeof a === 'boolean' && typeof b === 'boolean') return Number(a) - Number(b);
   return toText(a).localeCompare(toText(b), undefined, { sensitivity: 'accent' }); // case-insensitive, like Excel
@@ -126,7 +120,8 @@ function tokenize(src: string): Tok[] {
       }
       toks.push({ t: 'str', v, start, end: i });
     } else if (/[A-Za-z_]/.test(c)) {
-      const m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(src.slice(i))!;
+      // a name, or a path through references: Child_Entity.Currency.Code
+      const m = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*/.exec(src.slice(i))!;
       i += m[0].length;
       toks.push({ t: 'id', v: m[0], start, end: i });
     } else {
@@ -148,7 +143,7 @@ export type Ast =
   | { k: 'bin'; op: string; l: Ast; r: Ast }
   | { k: 'neg'; e: Ast };
 
-const FUNCTIONS = ['IF', 'IFS', 'AND', 'OR', 'NOT', 'ISBLANK', 'ROUND', 'ABS', 'UPPER', 'LOWER'] as const;
+const FUNCTIONS = ['IF', 'IFS', 'SWITCH', 'AND', 'OR', 'NOT', 'ISBLANK', 'ROUND', 'ABS', 'UPPER', 'LOWER'] as const;
 
 export function parseFormula(src: string): Ast {
   const toks = tokenize(src);
@@ -223,7 +218,7 @@ export function formulaRefs(ast: Ast): { name: string; start: number; end: numbe
   }
 }
 
-/** Looks up a field by key; undefined = no such field. */
+/** Looks up a field by key or by path ("Child_Entity.Currency"); undefined = no such field. */
 export type FieldResolver = (key: string) => XValue | undefined;
 
 export function evaluate(ast: Ast, field: FieldResolver): XValue {
@@ -287,6 +282,13 @@ export function evaluate(ast: Ast, field: FieldResolver): XValue {
           if (args.length < 2 || args.length % 2) throw new FormulaError('IFS() takes pairs: condition, value, condition, value…');
           for (let i = 0; i < args.length; i += 2) if (truthy(ev(args[i]))) return ev(args[i + 1]);
           return '';
+        case 'SWITCH': {
+          // SWITCH(value, match1, result1, match2, result2, …, [default]): like Excel; blank when nothing matches
+          if (args.length < 3) throw new FormulaError('SWITCH() takes a value, then pairs: match, result… and an optional default');
+          const v = ev(args[0]);
+          for (let i = 1; i + 1 < args.length; i += 2) if (compare(v, ev(args[i])) === 0) return ev(args[i + 1]);
+          return args.length % 2 === 0 ? ev(args[args.length - 1]) : '';
+        }
         case 'AND':
           if (!args.length) throw new FormulaError('AND() needs at least 1 argument');
           return args.every((a) => truthy(ev(a)));
@@ -485,18 +487,27 @@ function stripUndefined(s: Segment): Partial<Segment> {
 }
 
 /**
- * Problems in a template: syntax errors, unknown fields (not in `fieldKeys`), unknown colours, unbalanced tags.
- * Also returns the field keys it uses.
+ * Checks a field key or path; returns why it can't be used, or null when it's fine. A list of keys is the simple
+ * form: those keys and nothing else (no paths). See fieldPathChecker in template.ts for paths through references.
  */
-export function analyzeTemplate(template: string, fieldKeys: string[]): { errors: string[]; fields: string[] } {
+export type FieldCheck = string[] | ((name: string) => string | null);
+
+/**
+ * Problems in a template: syntax errors, unknown fields or paths (see FieldCheck), unknown colours, unbalanced tags.
+ * Also returns the field keys and paths it uses.
+ */
+export function analyzeTemplate(template: string, fieldCheck: FieldCheck): { errors: string[]; fields: string[] } {
   const errors: string[] = [];
   const fields = new Set<string>();
-  const known = new Set(fieldKeys);
+  const known = Array.isArray(fieldCheck) ? new Set(fieldCheck) : null;
+  const problem = (name: string) => (known ? (known.has(name) ? null : `unknown field ${name}`) : (fieldCheck as (n: string) => string | null)(name));
   const check = (f: Formula) => {
     if (f.error) return errors.push(`{${f.src}}: ${f.error}`);
     for (const r of formulaRefs(f.ast!)) {
-      if (known.has(r.name)) fields.add(r.name);
-      else if (!['TRUE', 'FALSE'].includes(r.name.toUpperCase())) errors.push(`{${f.src}}: unknown field ${r.name}`);
+      if (['TRUE', 'FALSE'].includes(r.name.toUpperCase())) continue;
+      const p = problem(r.name);
+      if (p) errors.push(`{${f.src}}: ${p}`);
+      else fields.add(r.name);
     }
   };
   const open: Tag[] = [];
@@ -532,13 +543,20 @@ export function templateFields(template: string): string[] {
   return [...out];
 }
 
-/** Renames field references inside formulas (never inside "text" or outside braces). Swaps work (one pass). */
-export function renameTemplateFields(template: string, renames: Map<string, string>): string {
-  if (!renames.size) return template;
+/**
+ * Renames field references inside formulas (never inside "text" or outside braces). Swaps work (one pass).
+ * `renames` maps whole names, or is a function from a name or path to its new text (unchanged if the same).
+ */
+export function renameTemplateFields(template: string, renames: Map<string, string> | ((name: string) => string)): string {
+  const rename = typeof renames === 'function' ? renames : (name: string) => renames.get(name) ?? name;
+  if (typeof renames !== 'function' && !renames.size) return template;
   const edits: { start: number; end: number; text: string }[] = [];
   const collect = (f: Formula) => {
     if (!f.ast) return;
-    for (const r of formulaRefs(f.ast)) if (renames.has(r.name)) edits.push({ start: f.offset + r.start, end: f.offset + r.end, text: renames.get(r.name)! });
+    for (const r of formulaRefs(f.ast)) {
+      const to = rename(r.name);
+      if (to !== r.name) edits.push({ start: f.offset + r.start, end: f.offset + r.end, text: to });
+    }
   };
   for (const n of parseTemplate(template)) {
     if (n.t === 'expr') collect(n);

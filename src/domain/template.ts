@@ -1,5 +1,5 @@
 import type { Lookup } from './dataIndex';
-import { plainText, renderTemplateNodes, toText, type FieldResolver, type Rich, type XValue } from './templateLang';
+import { plainText, renderTemplateNodes, type FieldResolver, type Rich, type XValue } from './templateLang';
 import {
   compareValues,
   isEmpty,
@@ -20,10 +20,7 @@ export { plainText } from './templateLang';
 
 const MAX_DEPTH = 3; // protects against reference cycles (A -> B -> A ...)
 
-/**
- * Formula value of a field: numbers stay numbers; references bring their target's (formatted) display text, plus its
- * key for comparisons and calculations.
- */
+/** Formula value of a field: numbers stay numbers, references bring their target's (formatted) display text. */
 function fieldValue(attr: Attribute, value: Value | undefined, lookup: Lookup, depth: number): XValue {
   if (isEmpty(value)) return '';
   switch (attr.dataType) {
@@ -32,10 +29,7 @@ function fieldValue(attr: Attribute, value: Value | undefined, lookup: Lookup, d
       return typeof value === 'number' ? value : String(value);
     case 'boolean':
       return value === true;
-    case 'reference': {
-      const key = referenceKey(String(value), lookup, depth);
-      return key === undefined ? { rich: formatValueRich(attr, value, lookup, depth) } : { rich: formatValueRich(attr, value, lookup, depth), key };
-    }
+    case 'reference':
     case 'list':
       return { rich: formatValueRich(attr, value, lookup, depth) };
     default:
@@ -44,29 +38,50 @@ function fieldValue(attr: Attribute, value: Value | undefined, lookup: Lookup, d
 }
 
 /**
- * The key of a referenced record, as a formula compares it: the key attribute's value, or for a key of several
- * attributes their values joined by " + " (e.g. "EUR + AVG"). A key that is itself a reference uses that record's key.
- * Undefined when the record is missing or its dimension has no key (then the display text is compared).
+ * The attribute a field key or path names, starting from `attrs` (a dimension's attributes or a list's item fields):
+ * "Currency" is an attribute; "Child_Entity.Currency.Code" goes through References (Child_Entity → Entity,
+ * Currency → Currency) to Code. `step` is called for each reference passed, with its attribute. Returns the final
+ * attribute, or why the path doesn't work.
  */
-function referenceKey(id: string, lookup: Lookup, depth: number): string | number | boolean | undefined {
-  const rec = lookup.record(id);
-  const dim = rec && lookup.dimension(rec.dimensionId);
-  const keys = dim ? sortedAttributes(dim).filter((a) => a.isKey) : [];
-  if (!rec || keys.length === 0 || depth > MAX_DEPTH) return undefined;
-  const parts = keys.map((k) => {
-    const v = rec.values[k.id];
-    if (isEmpty(v)) return '';
-    if (k.dataType === 'reference') return referenceKey(String(v), lookup, depth + 1) ?? '';
-    return typeof v === 'number' || typeof v === 'boolean' ? v : String(v);
-  });
-  return parts.length === 1 ? parts[0] : parts.map((p) => toText(p)).join(' + ');
+export function resolveFieldPath(
+  path: string,
+  attrs: Attribute[],
+  dimension: (id: string) => Dimension | undefined,
+  step?: (through: Attribute) => void,
+): { attr: Attribute } | { error: string } {
+  const parts = path.split('.');
+  let fields = attrs;
+  for (let i = 0; ; i++) {
+    const attr = fields.find((a) => a.key === parts[i]);
+    if (!attr) return { error: i === 0 ? `unknown field ${parts[0]}` : `${parts.slice(0, i).join('.')} has no attribute ${parts[i]}` };
+    if (i === parts.length - 1) return { attr };
+    const target = attr.dataType === 'reference' && attr.reference ? dimension(attr.reference.targetDimensionId) : undefined;
+    if (!target) return { error: `${parts.slice(0, i + 1).join('.')} is not a Reference, so ".${parts[i + 1]}" can't follow it` };
+    step?.(attr);
+    fields = target.attributes;
+  }
+}
+
+/** A FieldCheck (see analyzeTemplate) for templates over `attrs`, allowing paths through references. */
+export function fieldPathChecker(attrs: Attribute[], dimension: (id: string) => Dimension | undefined) {
+  return (path: string): string | null => {
+    const r = resolveFieldPath(path, attrs, dimension);
+    return 'error' in r ? r.error : null;
+  };
 }
 
 /** Renders a template whose fields are `attrs`, against `values`, as styled segments. */
 export function renderTemplateRich(template: string, attrs: Attribute[], values: Values, lookup: Lookup, depth = 0): Rich {
-  const field: FieldResolver = (key) => {
-    const attr = attrs.find((a) => a.key === key);
-    return attr ? fieldValue(attr, values[attr.id], lookup, depth + 1) : undefined;
+  const field: FieldResolver = (path) => {
+    // follow the path through references, reading each record's effective (inherited) values; a gap is blank
+    let current: Values | undefined = values;
+    const r = resolveFieldPath(path, attrs, lookup.dimension, (through) => {
+      const id = current?.[through.id];
+      const rec = typeof id === 'string' ? lookup.record(id) : undefined;
+      current = rec ? lookup.values(rec) : undefined;
+    });
+    if ('error' in r) return undefined;
+    return current ? fieldValue(r.attr, current[r.attr.id], lookup, depth + 1) : '';
   };
   return renderTemplateNodes(template, field);
 }

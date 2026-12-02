@@ -192,7 +192,7 @@ describe('renaming keys', () => {
   });
 
   it("rewrites the dimension's own display template", () => {
-    const prepared = prepareDimensionSave(renameKey(category, 'Alias', 'Name'), data);
+    const [prepared] = prepareDimensionSave(renameKey(category, 'Alias', 'Name'), data);
     expect(prepared.displayTemplate).toBe('{Name} ({ID})');
     expect(validateDimension(prepared, data).errors).toEqual([]);
     expect(validateDimension(prepared, data).warnings.join()).toMatch(/Key "Alias" is renamed to "Name"/);
@@ -204,13 +204,13 @@ describe('renaming keys', () => {
         a.id === children.id ? { ...a, list: { ...a.list!, fields: a.list!.fields.map((f) => (f.key === 'Child_Entity' ? { ...f, key: 'Child' } : f)) } } : a,
       ),
     };
-    const prepared = prepareDimensionSave(draft, data);
+    const [prepared] = prepareDimensionSave(draft, data);
     expect(prepared.attributes.find((a) => a.id === children.id)!.list!.displayTemplate).toBe('{Child}');
     expect(validateDimension(prepared, data).errors).toEqual([]);
   });
   it('handles swapped keys in one pass', () => {
     const swapped: Dimension = { ...category, attributes: category.attributes.map((a) => ({ ...a, key: a.key === 'ID' ? 'Alias' : 'ID' })) };
-    expect(prepareDimensionSave(swapped, data).displayTemplate).toBe('{ID} ({Alias})');
+    expect(prepareDimensionSave(swapped, data)[0].displayTemplate).toBe('{ID} ({Alias})');
   });
   it('allows renaming a dimension key, with a warning', () => {
     const res = validateDimension({ ...category, key: 'EntityCat' }, data);

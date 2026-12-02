@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { findDimensionUsages, prepareDimensionSave, validateDimension, type Issues } from '../../domain/integrity';
-import { renderRecordRich, suggestTemplate } from '../../domain/template';
+import { fieldPathChecker, renderRecordRich, suggestTemplate } from '../../domain/template';
 import { blankAttribute, deepEqual, listFields, newId, sortedAttributes, type Attribute, type Dimension } from '../../domain/types';
 import { useStore } from '../../state/store';
 import { RecordForm } from '../maintenance/RecordForm';
@@ -57,12 +57,13 @@ export function DimensionEditor({ original }: { original?: Dimension }) {
         }),
       })),
     };
-    const prepared = prepareDimensionSave(normalized, store.data); // templates follow renamed keys
-    const result = validateDimension(prepared, store.data);
+    // templates follow renamed keys, here and in other dimensions that reach them through a path
+    const [prepared, ...followers] = prepareDimensionSave(normalized, store.data);
+    const result = validateDimension(prepared, store.data, followers);
     setIssues(result);
     if (result.errors.length) return;
     if (result.warnings.length && !confirm(`Please confirm:\n\n• ${result.warnings.join('\n• ')}\n\nSave anyway?`)) return;
-    await store.saveDimensions([prepared]);
+    await store.saveDimensions([prepared, ...followers]);
     setDraft(prepared);
     setIssues(null);
     if (!original) void navigate(`/config/${prepared.id}`, { replace: true });
@@ -179,6 +180,7 @@ export function DimensionEditor({ original }: { original?: Dimension }) {
               value={draft.displayTemplate}
               onChange={(v) => setDraft((d) => ({ ...d, displayTemplate: v }))}
               attrs={attrs}
+              fieldCheck={fieldPathChecker(draft.attributes, (id) => (id === draft.id ? draft : store.lookup.dimension(id)))}
               placeholder={suggestTemplate(draft) ? `${suggestTemplate(draft)} (suggested)` : 'e.g. {Alias} ({ID})'}
               preview={sample ? renderRecordRich(draft, sample, store.lookup) : undefined}
             />

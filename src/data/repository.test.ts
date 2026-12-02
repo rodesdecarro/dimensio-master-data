@@ -71,7 +71,7 @@ describe('audit log (StoredRepository on localStorage)', () => {
     const data = await repo.loadAll();
     const category = data.dimensions.find((d) => d.id === 'dim_entity_category')!;
     const renamed = { ...category, attributes: category.attributes.map((a) => (a.key === 'Alias' ? { ...a, key: 'Name' } : a)) };
-    await repo.saveDimensions([prepareDimensionSave(renamed, data)], ctx);
+    await repo.saveDimensions(prepareDimensionSave(renamed, data), ctx);
     const log = await repo.loadLog();
     expect(log.map((e) => [e.target, e.action, e.title, e.notes])).toEqual([
       ['dimension', 'update', 'Entity Category', ['Display template: {Alias} ({ID}) → {Name} ({ID})', 'Renamed key Alias → Name']],

@@ -39,7 +39,7 @@ src/App.tsx     layout and routes only
 ## Rules that are easy to break
 
 - **Every change goes UI → store → repository.** The repository (`StoredRepository`) is the backend stand-in: each mutating method checks the user's permission (`require(ctx, ...)`) and writes its audit log entry in the same commit. Storages (`storage/*`) only store; keep rules out of them. A new kind of change must do both, and a new `AuditTarget` needs a label in `LogPage`'s `TARGET_LABELS`.
-- **Data is keyed by ids, never by keys.** Keys (`attr.key`) are only used inside display templates; renaming a key rewrites templates via `prepareDimensionSave`.
+- **Data is keyed by ids, never by keys.** Keys (`attr.key`) are only used inside display templates, also in paths through references (`{Child_Entity.Currency.Code}`, resolved by `resolveFieldPath`). Renaming a key rewrites every template that reaches it, in any dimension: `prepareDimensionSave` returns the draft plus those dimensions; save them together and pass them to `validateDimension`, which also blocks a change that breaks another dimension's template.
 - **AppData snapshots are never edited in place**; the store replaces them. Use the index instead of scanning arrays: `lookup.record(id)`, `lookup.recordsOf(dimId)` (shared array: copy before sorting), `lookup.values(rec)`, `lookup.inheritance(dim)`, and `lookup.links(dimId, ref)` for a hierarchy's parents and children. In domain code, `makeLookup(data)` returns the cached index.
 - **Stored vs effective values.** `rec.values` is what is stored (and what the log records). Anything shown, searched, filtered or sorted uses effective values, `lookup.values(rec)`, which include inherited ones.
 - **Use the shared helpers:** `attribute({...})` to build attributes (defaults: label = key; a key is required + unique), `emptyValue(attr)` for a new value, `deepEqual` instead of `JSON.stringify` comparisons, `recordName(s)` to show records by name, and `findHierarchy` / `hierarchyRef` / `hierarchyKey` to go between a hierarchy and a `{ listId, fieldId }` reference such as `attr.inherit`.
@@ -55,7 +55,7 @@ src/App.tsx     layout and routes only
 - **Inheritance:** a record's own value wins. When parents disagree it's a conflict and **no value is picked**. A conflict on a required attribute blocks saving that record; on an optional one it's only shown. Parents without a value are skipped. Keys, unique, Yes/No and list attributes can't inherit.
 - **The demo has one deliberate conflict:** Entity `PC_CH_CORP_IP` currency (CHF vs USD). `seed.test.ts` expects exactly that error.
 - **Circular references** are blocked unless the reference field has `allowCycles`. Saving a configuration is only blocked by record errors the change introduces, not by data that was already invalid.
-- **Display templates** never render HTML, and field values are never parsed as markup.
+- **Display templates** never render HTML, and field values are never parsed as markup. A Reference field is its target's display text, in output and in comparisons alike; to compare an attribute of the target, use a path (`SWITCH(Type.Code, …)`).
 - **Deleting a referenced record** is refused, but only in the UI (`deleteRecordChecked`); the repository doesn't check it yet.
 - **There is no login.** The header's user menu switches user (remembered in localStorage). Import and Reset demo replace data and configuration, not users.
 

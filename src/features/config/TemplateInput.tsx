@@ -1,27 +1,26 @@
 import { useState } from 'react';
 import { RichText } from '../../components/RichText';
 import type { Rich } from '../../domain/template';
-import { analyzeTemplate, COLORS } from '../../domain/templateLang';
+import { analyzeTemplate, COLORS, type FieldCheck } from '../../domain/templateLang';
 import type { Attribute } from '../../domain/types';
 
 interface Props {
   label: string;
   value: string;
   onChange(v: string): void;
-  /** the attributes whose keys can be used as fields */
+  /** the attributes whose keys can be used as fields (one-click buttons) */
   attrs: Attribute[];
+  /** which fields and paths are valid (fieldPathChecker); default: the keys of `attrs`, without paths */
+  fieldCheck?: FieldCheck;
   placeholder?: string;
   /** rendered example, e.g. from the first record */
   preview?: Rich;
 }
 
 /** Display template editor: text input, one-click fields and formatting, live checks and preview, syntax help. */
-export function TemplateInput({ label, value, onChange, attrs, placeholder, preview }: Props) {
+export function TemplateInput({ label, value, onChange, attrs, fieldCheck, placeholder, preview }: Props) {
   const [help, setHelp] = useState(false);
-  const { errors } = analyzeTemplate(
-    value,
-    attrs.map((a) => a.key),
-  );
+  const { errors } = analyzeTemplate(value, fieldCheck ?? attrs.map((a) => a.key));
   const insert = (s: string) => onChange(value + s);
 
   return (
@@ -86,9 +85,13 @@ function SyntaxHelp() {
             <td>
               <code>{'{Alias}'}</code>
             </td>
+            <td>a field's value (a Reference shows the target's own display template)</td>
+          </tr>
+          <tr>
             <td>
-              a field's value (a Reference shows the target's own display template, but compares by its key: <code>{'{IF(Category = 4, …)}'}</code>)
+              <code>{'{Child_Entity.Currency.Code}'}</code>
             </td>
+            <td>an attribute of the record a Reference points to, through as many References as needed</td>
           </tr>
           <tr>
             <td>
@@ -116,9 +119,15 @@ function SyntaxHelp() {
           </tr>
           <tr>
             <td>
-              <code>IF IFS AND OR NOT ISBLANK ROUND ABS UPPER LOWER</code>
+              <code>IF IFS SWITCH AND OR NOT ISBLANK ROUND ABS UPPER LOWER</code>
             </td>
             <td>functions (TRUE / FALSE, "text", numbers)</td>
+          </tr>
+          <tr>
+            <td>
+              <code>{'{SWITCH(Type.Code, "PC", "blue", "CC", "teal", "gray")}'}</code>
+            </td>
+            <td>the result for the first match; the last argument (optional) when nothing matches</td>
           </tr>
           <tr>
             <td>

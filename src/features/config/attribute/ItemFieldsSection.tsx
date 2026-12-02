@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { renderListItemRich } from '../../../domain/template';
+import { fieldPathChecker, renderListItemRich } from '../../../domain/template';
 import { listItems, type Attribute, type DataType, type Dimension, type ListConfig } from '../../../domain/types';
 import { useStore } from '../../../state/store';
 import { TemplateInput } from '../TemplateInput';
@@ -61,6 +61,7 @@ export function ItemFieldsSection({ attr, fields, draft, setList, onAddField, ch
           value={attr.list?.displayTemplate ?? ''}
           onChange={(v) => setList({ displayTemplate: v || undefined })}
           attrs={fields}
+          fieldCheck={fieldPathChecker(fields, (id) => (id === draft.id ? draft : lookup.dimension(id)))}
           placeholder={fields.length ? `e.g. {${fields[0].key || 'Field'}} — empty shows all fields` : ''}
           preview={sampleItem ? renderListItemRich(attr, sampleItem, lookup) : undefined}
         />

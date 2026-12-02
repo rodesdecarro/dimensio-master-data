@@ -19,7 +19,7 @@ import { attribute, type AppData, type Attribute, type DataRecord, type Values }
  * CH01 (a Swiss holding) works in USD while its country and business unit say CHF, so its profit centers' parents
  * disagree. The Treasury Center settles it with its own value (USD); Brands & IP is left in conflict to show it.
  *
- * An entity's ID is coloured by its type (the template compares the reference by the type's Code), and its form starts
+ * An entity's ID is coloured by its type (SWITCH on the path Type.Code), and its form starts
  * Currency on a new row. Currency Rate has a key of two attributes: Currency + Rate Type.
  *
  * The unit tests use their own fixed data (testFixture.ts), so this can change freely.
@@ -264,9 +264,9 @@ export const seedData: AppData = {
       key: 'Entity',
       label: 'Entity',
       description: 'Legal and management entities of the group, in segment, geographic and legal hierarchies.',
-      // the ID is coloured by entity type: a reference compares by the key of the record it points to (the type's Code)
+      // the ID is coloured by entity type: Type.Code is the Code of the Entity Type record that Type points to
       displayTemplate:
-        '{Name} [color={IFS(Type = "PC", "blue", Type = "CC", "teal", Type = "BU", "purple", Type = "CSEG", "orange", TRUE, "gray")}]({ID})[/color]' +
+        '{Name} [color={SWITCH(Type.Code, "PC", "blue", "CC", "teal", "BU", "purple", "CSEG", "orange", "gray")}]({ID})[/color]' +
         '[color=red]{IF(Active, "", " inactive")}[/color]',
       sortBy: 'att_ent_id',
       attributes: [
