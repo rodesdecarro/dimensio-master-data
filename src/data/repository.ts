@@ -4,7 +4,8 @@ import type { User } from '../domain/users';
 
 /**
  * The only contract the UI depends on.
- * Today: LocalStorageRepository. Later: an HttpRepository calling a backend API (SQLite/Postgres).
+ * Today: StoredRepository on a browser storage (localStorage or IndexedDB, see backends.ts). Later: an HttpRepository
+ * calling a backend API (SQLite/Postgres), registered in backends.ts too.
  * Methods are async on purpose so swapping implementations doesn't touch the UI.
  *
  * Every change takes a ChangeContext (who) and writes an audit log entry together with the change.

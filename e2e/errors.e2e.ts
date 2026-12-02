@@ -1,7 +1,12 @@
 import { expect, test } from '@playwright/test';
+
+// These tests break the stored data or users on purpose, by editing localStorage directly: they test error handling,
+// not storage, so they run with the localStorage option only.
+const editsLocalStorage = () => test.skip(test.info().project.name !== 'localStorage', 'edits localStorage directly');
 import { acceptNextDialog, openRecord, row, signInAs } from './helpers';
 
 test('a change the repository refuses shows a notice instead of failing silently', async ({ page }) => {
+  editsLocalStorage();
   await signInAs(page, 'editor');
   await page.goto('/data/dim_account');
 
@@ -28,6 +33,7 @@ test('a change the repository refuses shows a notice instead of failing silently
 });
 
 test('a page that crashes shows an error screen, and the header keeps working', async ({ page }) => {
+  editsLocalStorage();
   await signInAs(page, 'admin');
   await page.goto('/data/dim_account');
   // corrupt the stored configuration: Account loses its attributes list

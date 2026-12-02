@@ -1,6 +1,6 @@
 # Dimensio: notes for agents
 
-Dimensio is a metadata-driven master data app. Admins define **dimensions** (e.g. Entity, Account) and their **attributes** in Configuration; records are edited in Maintenance with forms and grids generated from that configuration. React 19 + TypeScript + Vite + react-router. There is no backend yet: data lives in localStorage behind a repository interface that a real backend will replace. README.md has the user-facing overview.
+Dimensio is a metadata-driven master data app. Admins define **dimensions** (e.g. Entity, Account) and their **attributes** in Configuration; records are edited in Maintenance with forms and grids generated from that configuration. React 19 + TypeScript + Vite + react-router. There is no backend yet: data lives in the browser (localStorage or IndexedDB, chosen with `VITE_STORAGE` in `.env`) behind a repository interface that a real backend will replace. README.md has the user-facing overview.
 
 ## Commands
 
@@ -8,7 +8,7 @@ Dimensio is a metadata-driven master data app. Admins define **dimensions** (e.g
 - `npm run lint` (oxlint, type-aware; ESLint's TypeScript plugin doesn't support TypeScript 7 yet), `npm run format` (Prettier, `.ts`/`.tsx` only; `styles.css` keeps its one-line rules). Why some lint rules are off is noted in `.oxlintrc.json`.
 - `npm test`: unit tests only (Vitest, `src/**/*.test.ts`).
 - `npm run dev` (http://localhost:5173), or `server.bat start|stop|restart|status` on Windows.
-- `npm run e2e`: browser tests (Playwright, `e2e/*.e2e.ts`, ~5 s). They start their own dev server on port 5174 and use the installed Chrome; each test starts from the demo data with an empty localStorage. Run them after any UI change, and add or update a test for the behaviour you changed (helpers in `e2e/helpers.ts`: `signInAs`, `row`, `openRecord`, ...). They rely on demo data, so update them when the demo changes. Prefer roles and visible text over CSS classes in selectors.
+- `npm run e2e`: browser tests (Playwright, `e2e/*.e2e.ts`, ~20 s). Every test runs once per storage option, each with its own dev server (5174 localStorage, 5175 IndexedDB), in the installed Chrome; each test starts from the demo data with empty storage. Don't read or write storage directly in a test (it differs per option); if you must, skip the other options like `errors.e2e.ts` does. Run them after any UI change, and add or update a test for the behaviour you changed (helpers in `e2e/helpers.ts`: `signInAs`, `row`, `openRecord`, ...). They rely on demo data, so update them when the demo changes. Prefer roles and visible text over CSS classes in selectors.
 
 ## Where things are
 
@@ -22,8 +22,10 @@ src/domain/     pure logic, no React (keep it that way: a backend will reuse it)
   hierarchy.ts    trees built from List › Reference-to-self attributes
   template.ts, templateLang.ts   display templates (Excel-like formulas + [b]/[color] tags)
   audit.ts        log entries; users.ts  roles and permissions; filter.ts  grid filters; format.ts  timestamps
-src/data/       repository.ts (the contract), localStorageRepository.ts, seed.ts (demo), testFixture.ts (unit tests),
-                dataFile.ts (Export / Import JSON files)
+src/data/       repository.ts (the contract), storedRepository.ts (its rules on top of a storage), storage/ (StorageBackend:
+                localStorage, IndexedDB, memory for tests), backends.ts (the options VITE_STORAGE picks from; how to add one),
+                seed.ts (demo), testFixture.ts (unit tests), dataFile.ts (Export / Import JSON files)
+src/config.ts   settings from .env (VITE_*)
 src/state/      store.tsx (useStore: data, lookup, user, can(), actions), session.ts (current user)
 src/features/   one folder per screen: config, maintenance, hierarchy, log, users
   config/AttributeEditor.tsx   the attribute card; its sections are in config/attribute/
@@ -36,7 +38,7 @@ src/App.tsx     layout and routes only
 
 ## Rules that are easy to break
 
-- **Every change goes UI → store → repository.** The repository is the backend stand-in: each mutating method checks the user's permission (`require(ctx, ...)`) and writes its audit log entry in the same commit. A new kind of change must do both, and a new `AuditTarget` needs a label in `LogPage`'s `TARGET_LABELS`.
+- **Every change goes UI → store → repository.** The repository (`StoredRepository`) is the backend stand-in: each mutating method checks the user's permission (`require(ctx, ...)`) and writes its audit log entry in the same commit. Storages (`storage/*`) only store; keep rules out of them. A new kind of change must do both, and a new `AuditTarget` needs a label in `LogPage`'s `TARGET_LABELS`.
 - **Data is keyed by ids, never by keys.** Keys (`attr.key`) are only used inside display templates; renaming a key rewrites templates via `prepareDimensionSave`.
 - **AppData snapshots are never edited in place**; the store replaces them. Use the index instead of scanning arrays: `lookup.record(id)`, `lookup.recordsOf(dimId)` (shared array: copy before sorting), `lookup.values(rec)`, `lookup.inheritance(dim)`, and `lookup.links(dimId, ref)` for a hierarchy's parents and children. In domain code, `makeLookup(data)` returns the cached index.
 - **Stored vs effective values.** `rec.values` is what is stored (and what the log records). Anything shown, searched, filtered or sorted uses effective values, `lookup.values(rec)`, which include inherited ones.

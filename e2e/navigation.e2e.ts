@@ -89,7 +89,8 @@ test('a link from the Log opens the record in Maintenance', async ({ page }) => 
   const dialog = await openRecord(page, 'Revenue');
   await dialog.getByRole('button', { name: 'Edit' }).click();
   await dialog.getByLabel(/^Name/).fill('Sales revenue');
-  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog.getByRole('button', { name: 'Edit' })).toBeVisible(); // saved (back in view mode), so Esc closes it
   await page.keyboard.press('Escape');
 
   await page.locator('.topbar-tabs').getByRole('link', { name: 'Log' }).click();

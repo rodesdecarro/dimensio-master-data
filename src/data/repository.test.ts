@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { describeDimensionChange, type ChangeContext } from '../domain/audit';
 import { prepareDimensionSave } from '../domain/integrity';
-import { LocalStorageRepository } from './localStorageRepository';
+import { MemoryBackend } from './storage/memoryBackend';
+import { LocalStorageBackend } from './storage/localStorageBackend';
+import { StoredRepository } from './storedRepository';
 import { testData as seedData } from './testFixture';
 
 // minimal in-memory localStorage for node
@@ -21,12 +23,12 @@ Object.assign(globalThis, {
 
 const ctx: ChangeContext = { userId: 'default', userName: 'Default user', at: '2026-11-27T10:00:00.000Z' };
 
-describe('audit log (LocalStorageRepository)', () => {
-  let repo: LocalStorageRepository;
+describe('audit log (StoredRepository on localStorage)', () => {
+  let repo: StoredRepository;
   beforeEach(() => {
     mem.clear();
     mem.set('dimensio.v1', JSON.stringify(seedData)); // start from the test fixture, not the demo data
-    repo = new LocalStorageRepository();
+    repo = new StoredRepository(new LocalStorageBackend());
   });
 
   it('logs record create, update (with before → after) and delete, with user and time', async () => {
@@ -111,14 +113,14 @@ describe('describeDimensionChange', () => {
   });
 });
 
-describe('users and permissions (LocalStorageRepository)', () => {
-  let repo: LocalStorageRepository;
+describe('users and permissions (StoredRepository on localStorage)', () => {
+  let repo: StoredRepository;
   const as = (userId: string): ChangeContext => ({ userId, userName: userId });
   const newRecord = { id: 'rec_x', dimensionId: 'dim_entity_category', values: { att_ec_id: 9, att_ec_alias: 'X' }, createdAt: '', updatedAt: '' };
   beforeEach(() => {
     mem.clear();
     mem.set('dimensio.v1', JSON.stringify(seedData));
-    repo = new LocalStorageRepository();
+    repo = new StoredRepository(new LocalStorageBackend());
   });
 
   it('starts with an admin (the default user), an editor and a viewer', async () => {
@@ -173,7 +175,7 @@ describe('a change and its log entry are written together', () => {
   });
 
   it('if the log entry cannot be written, the data change is undone', async () => {
-    const repo = new LocalStorageRepository();
+    const repo = new StoredRepository(new LocalStorageBackend());
     const before = mem.get('dimensio.v1');
     failWrites.add('dimensio.log.v1');
     const rec = { id: 'rec_x', dimensionId: 'dim_entity_category', values: { att_ec_id: 9, att_ec_alias: 'X' }, createdAt: '', updatedAt: '' };
@@ -183,9 +185,41 @@ describe('a change and its log entry are written together', () => {
   });
 
   it('the same for users', async () => {
-    const repo = new LocalStorageRepository();
+    const repo = new StoredRepository(new LocalStorageBackend());
     failWrites.add('dimensio.log.v1');
     await expect(repo.saveUser({ id: 'u1', name: 'Ana', role: 'viewer' }, ctx)).rejects.toThrow('QuotaExceededError');
     expect((await repo.loadUsers()).some((u) => u.id === 'u1')).toBe(false);
+  });
+});
+
+describe('StoredRepository on any storage (here: in memory)', () => {
+  const rec = (id: string, alias: string, n = 90) => ({
+    id,
+    dimensionId: 'dim_entity_category',
+    values: { att_ec_id: n, att_ec_alias: alias },
+    createdAt: '',
+    updatedAt: '',
+  });
+
+  it('stores the demo on first use when the storage is empty', async () => {
+    const storage = new MemoryBackend();
+    const repo = new StoredRepository(storage);
+    expect((await repo.loadAll()).dimensions.length).toBeGreaterThan(0);
+    expect(await storage.readData()).not.toBeNull();
+  });
+
+  it('changes started together all land, in order (none overwrites another)', async () => {
+    const repo = new StoredRepository(new MemoryBackend({ data: seedData }));
+    await Promise.all([repo.saveRecord(rec('rec_a', 'A', 91), ctx), repo.saveRecord(rec('rec_b', 'B', 92), ctx), repo.saveRecord(rec('rec_c', 'C', 93), ctx)]);
+    const ids = (await repo.loadAll()).records.map((r) => r.id);
+    expect(['rec_a', 'rec_b', 'rec_c'].every((id) => ids.includes(id))).toBe(true);
+    expect((await repo.loadLog()).slice(0, 3).map((e) => e.title)).toEqual(['C (93)', 'B (92)', 'A (91)']); // newest first
+  });
+
+  it('a refused change leaves the queue working', async () => {
+    const repo = new StoredRepository(new MemoryBackend({ data: seedData }));
+    await expect(repo.saveRecord(rec('rec_a', 'A'), { userId: 'demo_viewer', userName: 'Viewer' })).rejects.toThrow(/isn't allowed/);
+    await repo.saveRecord(rec('rec_b', 'B'), ctx);
+    expect((await repo.loadAll()).records.some((r) => r.id === 'rec_b')).toBe(true);
   });
 });

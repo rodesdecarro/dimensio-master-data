@@ -54,6 +54,7 @@ test('changing a parent changes what its children inherit', async ({ page }) => 
   await dialog.getByLabel(/^Currency/).fill('CHF');
   await page.getByRole('option', { name: /CHF/ }).click();
   await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog.getByRole('button', { name: 'Edit' })).toBeVisible(); // saved: back in view mode
   await page.keyboard.press('Escape');
 
   // France – Pet inherits from Total France only: now CHF

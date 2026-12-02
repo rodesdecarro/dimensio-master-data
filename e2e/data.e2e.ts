@@ -11,6 +11,7 @@ async function renameRevenue(page: import('@playwright/test').Page, name: string
   await dialog.getByRole('button', { name: 'Edit' }).click();
   await dialog.getByLabel(/^Name/).fill(name);
   await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog.getByRole('button', { name: 'Edit' })).toBeVisible(); // saved: back in view mode
   await page.keyboard.press('Escape');
   await expect(row(page, name)).toBeVisible();
 }
