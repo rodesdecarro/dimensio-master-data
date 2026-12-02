@@ -193,12 +193,18 @@ export function sortListItems(attr: Attribute, items: ListItem[]): ListItem[] {
   return [...items].sort((a, b) => compareValues(a[by], b[by]));
 }
 
+/**
+ * Text order with numbers in their numeric order ("Item 2" before "Item 10"). One shared collator: localeCompare
+ * with options builds a new one on every call, which dominates sorting thousands of records.
+ */
+export const naturalOrder = new Intl.Collator(undefined, { numeric: true });
+
 export function compareValues(a: Value | undefined, b: Value | undefined): number {
   const ea = isEmpty(a);
   const eb = isEmpty(b);
   if (ea || eb) return ea === eb ? 0 : ea ? 1 : -1;
   if (typeof a === 'number' && typeof b === 'number') return a - b;
-  return String(a).localeCompare(String(b), undefined, { numeric: true });
+  return naturalOrder.compare(String(a), String(b));
 }
 
 /**

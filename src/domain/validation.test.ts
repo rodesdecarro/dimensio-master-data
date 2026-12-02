@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dataset, date, decimal, dimension, record, ref, text } from '../test/builders';
 import { validateDimension } from './integrity';
 import { suggestTemplate } from './template';
-import { validateRecord } from './validation';
+import { validateRecord, validateRecords } from './validation';
 
 describe('dates', () => {
   const dim = dimension('Event', [date('When')]);
@@ -69,5 +69,26 @@ describe('keys made of several attributes (e.g. Currency Rate: Currency + FX Typ
     const twoEuroRates = dataset(data.dimensions, [...data.records, record(rate, 'r2', { Currency: 'EUR', FX_Type: 'END', Plan_Rate: 1.2 })]);
     expect(validateDimension(rate, twoEuroRates).errors).toEqual([]);
     expect(validateDimension(byCurrencyOnly, twoEuroRates).errors).toEqual([expect.stringContaining('Must be unique')]);
+  });
+});
+
+describe('validating all records at once (configuration changes)', () => {
+  // Code is unique, Currency + Type form the key; some records clash, some are empty
+  const dim = dimension('Rate', [text('Code', { unique: true }), text('Currency', { isKey: true }), text('Type', { isKey: true }), decimal('Value')]);
+  const data = dataset(
+    [dim],
+    [
+      record(dim, 'r1', { Code: 'A', Currency: 'EUR', Type: 'AVG' }),
+      record(dim, 'r2', { Code: 'A', Currency: 'EUR', Type: 'END' }), // Code repeats r1's
+      record(dim, 'r3', { Code: 'B', Currency: 'EUR', Type: 'AVG' }), // key repeats r1's
+      record(dim, 'r4', { Code: 'C', Currency: 'USD', Type: 'AVG' }),
+      record(dim, 'r5', { Code: null, Currency: 'USD' }), // Type missing
+    ],
+  );
+
+  it('gives each record the same errors as validating it on its own', () => {
+    const all = validateRecords(dim, data);
+    for (const r of data.records) expect(all.get(r.id) ?? {}, r.id).toEqual(validateRecord(dim, r.values, data, r.id));
+    expect([...all.keys()].sort()).toEqual(['r1', 'r2', 'r3', 'r5']);
   });
 });

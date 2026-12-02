@@ -4,7 +4,7 @@ import { makeLookup } from './dataIndex';
 import { fieldPathChecker } from './template';
 import { analyzeTemplate, renameTemplateFields } from './templateLang';
 import { deepEqual, isEmpty, KEY_PATTERN, listFields, listItems, type AppData, type Attribute, type DataRecord, type Dimension, type Value } from './types';
-import { isValidDate, validateRecord } from './validation';
+import { isValidDate, validateRecords } from './validation';
 
 export interface Issues {
   errors: string[]; // block saving
@@ -261,10 +261,11 @@ export function validateDimension(draft: Dimension, data: AppData, updated: Dime
 
     if (errors.length === 0 && recs.length) {
       const failures = new Map<string, { count: number; example: string }>();
-      for (const rec of recs) {
-        // only problems the change introduces: data that was already invalid (e.g. imported) doesn't block unrelated changes
-        const before = validateRecord(original, rec.values, data, rec.id);
-        for (const [attrId, msg] of Object.entries(validateRecord(draft, rec.values, data, rec.id))) {
+      // only problems the change introduces: data that was already invalid (e.g. imported) doesn't block unrelated changes
+      const was = validateRecords(original, data);
+      for (const [recId, now] of validateRecords(draft, data)) {
+        const before = was.get(recId) ?? {};
+        for (const [attrId, msg] of Object.entries(now)) {
           if (before[attrId] === msg) continue;
           const f = failures.get(attrId) ?? { count: 0, example: msg };
           f.count++;
@@ -279,4 +280,13 @@ export function validateDimension(draft: Dimension, data: AppData, updated: Dime
   }
 
   return { errors, warnings };
+}
+
+/**
+ * Configuration problems of a whole data set, one line per problem, e.g. for a file about to be imported: what
+ * validateDimension would refuse to save (template errors, missing reference targets, …). The data itself may still
+ * be imported; these show up in Configuration until fixed.
+ */
+export function configurationProblems(data: AppData): string[] {
+  return data.dimensions.flatMap((d) => validateDimension(d, data).errors.map((e) => `${d.label || d.key}: ${e}`));
 }

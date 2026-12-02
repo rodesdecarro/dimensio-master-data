@@ -5,6 +5,7 @@ import {
   isEmpty,
   listFields,
   listItems,
+  naturalOrder,
   sortedAttributes,
   sortListItems,
   type Attribute,
@@ -182,12 +183,22 @@ export function formatValue(attr: Attribute, value: Value | undefined, lookup: L
  */
 export function compareRecords(dim: Dimension, lookup: Lookup): (a: DataRecord, b: DataRecord) => number {
   const by = dim.attributes.find((a) => a.id === dim.sortBy);
-  const text = (r: DataRecord) => renderRecord(dim, r, lookup);
-  const byText = (a: DataRecord, b: DataRecord) => text(a).localeCompare(text(b), undefined, { numeric: true });
+  // a sort compares each record many times: render its text (and its "Order by" value) once
+  const texts = new Map<DataRecord, string>();
+  const text = (r: DataRecord) => {
+    let t = texts.get(r);
+    if (t === undefined) texts.set(r, (t = renderRecord(dim, r, lookup)));
+    return t;
+  };
+  const byText = (a: DataRecord, b: DataRecord) => naturalOrder.compare(text(a), text(b));
   if (!by) return byText;
+  const keys = new Map<DataRecord, Value | undefined>();
   const key = (r: DataRecord): Value | undefined => {
+    if (keys.has(r)) return keys.get(r);
     const v = lookup.values(r)[by.id];
-    return typeof v === 'number' || isEmpty(v) ? v : formatValue(by, v, lookup);
+    const k = typeof v === 'number' || isEmpty(v) ? v : formatValue(by, v, lookup);
+    keys.set(r, k);
+    return k;
   };
   return (a, b) => compareValues(key(a), key(b)) || byText(a, b);
 }

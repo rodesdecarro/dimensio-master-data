@@ -1,0 +1,4 @@
+{
+  "dimensions": [{ "id": "dim_region", "key": "Region", "label": "Region", "attributes": null }],
+  "records": [{ "id": "rec_1", "dimensionId": "dim_region", "values": { "att_code": "EU" } }]
+}

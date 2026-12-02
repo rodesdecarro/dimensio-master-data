@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { downloadJson, parseDataFile } from '../data/dataFile';
+import { configurationProblems } from '../domain/integrity';
 import { useStore } from '../state/store';
 import { NavArrows } from './NavArrows';
 import { useDismiss } from './useDismiss';
@@ -18,8 +19,12 @@ export function Header() {
 
   const importFile = async (file: File) => {
     try {
-      const data = parseDataFile(await file.text());
-      if (!confirm(`Replace all current data with ${data.dimensions.length} dimension(s) and ${data.records.length} record(s)?`)) return;
+      const data = parseDataFile(await file.text()); // refuses a broken file
+      // configuration problems don't stop the import (they show up in Configuration), but the user should know
+      const problems = configurationProblems(data);
+      const list = problems.slice(0, 8).join('\n• ') + (problems.length > 8 ? '\n…' : '');
+      const note = problems.length ? `\n\nThe file's configuration has ${problems.length} problem(s), to fix in Configuration afterwards:\n• ${list}` : '';
+      if (!confirm(`Replace all current data with ${data.dimensions.length} dimension(s) and ${data.records.length} record(s)?${note}`)) return;
       await store.replaceAll(data, `Imported ${file.name}`);
     } catch (e) {
       alert(`Import failed: ${(e as Error).message}`);

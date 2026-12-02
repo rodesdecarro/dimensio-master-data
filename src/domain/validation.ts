@@ -6,6 +6,7 @@ import {
   listItems,
   type AppData,
   type Attribute,
+  type DataRecord,
   type Dimension,
   type HierarchyRef,
   type ListItem,
@@ -16,15 +17,78 @@ import {
 /** attributeId -> error message */
 export type FieldErrors = Record<string, string>;
 
+/** Answers "does another record of the dimension already have this value, or this key?" for validateRecord. */
+interface Taken {
+  value(attr: Attribute, value: Value): boolean;
+  key(keyValues: Value[]): boolean;
+}
+
+const keyAttributes = (dim: Dimension) => dim.attributes.filter((a) => a.isKey);
+const keyString = (keyValues: (Value | undefined)[]) => JSON.stringify(keyValues);
+
+/** For one record: scans the others (fine for a form; for all records at once see validateRecords). */
+function scanOthers(dim: Dimension, others: readonly DataRecord[]): Taken {
+  const keys = keyAttributes(dim);
+  return {
+    value: (attr, value) => others.some((r) => r.values[attr.id] === value),
+    key: (keyValues) => others.some((r) => keys.every((k, i) => r.values[k.id] === keyValues[i])),
+  };
+}
+
+/**
+ * For every record of a dimension at once: each unique value and each key is counted once, so validating all
+ * records stays linear. Every record checked must be one of `records`, with the values counted here.
+ */
+function countAll(dim: Dimension, records: readonly DataRecord[]): Taken {
+  const keys = keyAttributes(dim);
+  const byAttr = new Map<string, Map<Value | undefined, number>>();
+  const byKey = new Map<string, number>();
+  for (const attr of dim.attributes.filter((a) => a.unique)) {
+    const counts = new Map<Value | undefined, number>();
+    for (const r of records) counts.set(r.values[attr.id], (counts.get(r.values[attr.id]) ?? 0) + 1);
+    byAttr.set(attr.id, counts);
+  }
+  if (keys.length)
+    for (const r of records) {
+      const k = keyString(keys.map((a) => r.values[a.id]));
+      byKey.set(k, (byKey.get(k) ?? 0) + 1);
+    }
+  // the record itself is counted too: taken means a second one
+  return {
+    value: (attr, value) => (byAttr.get(attr.id)?.get(value) ?? 0) > 1,
+    key: (keyValues) => (byKey.get(keyString(keyValues)) ?? 0) > 1,
+  };
+}
+
 /**
  * Validates a record's values against its dimension's configuration.
  * Pure function (no UI), so it can later be reused on a backend.
  */
 export function validateRecord(dim: Dimension, values: Values, data: AppData, recordId?: string): FieldErrors {
+  const others = makeLookup(data)
+    .recordsOf(dim.id)
+    .filter((r) => r.id !== recordId);
+  return check(dim, values, data, recordId, scanOthers(dim, others));
+}
+
+/**
+ * Validates every stored record of a dimension (e.g. when its configuration changes): the same as validateRecord
+ * for each, but in linear time. `dim` may be a draft. Returns the errors of each record that has any, by id.
+ */
+export function validateRecords(dim: Dimension, data: AppData): Map<string, FieldErrors> {
+  const records = makeLookup(data).recordsOf(dim.id);
+  const taken = countAll(dim, records);
+  const out = new Map<string, FieldErrors>();
+  for (const r of records) {
+    const errors = check(dim, r.values, data, r.id, taken);
+    if (Object.keys(errors).length) out.set(r.id, errors);
+  }
+  return out;
+}
+
+function check(dim: Dimension, values: Values, data: AppData, recordId: string | undefined, taken: Taken): FieldErrors {
   const errors: FieldErrors = {};
-  const lookup = makeLookup(data);
-  const siblings = lookup.recordsOf(dim.id).filter((r) => r.id !== recordId);
-  const inheritance = lookup.inheritance(dim);
+  const inheritance = makeLookup(data).inheritance(dim);
 
   for (const attr of dim.attributes) {
     const value = values[attr.id];
@@ -46,11 +110,11 @@ export function validateRecord(dim: Dimension, values: Values, data: AppData, re
       errors[attr.id] = error;
       continue;
     }
-    if (attr.unique && !isEmpty(value) && siblings.some((r) => r.values[attr.id] === value)) {
+    if (attr.unique && !isEmpty(value) && taken.value(attr, value!)) {
       errors[attr.id] = `Must be unique: "${value}" already exists`;
     }
   }
-  keyClash(dim, values, siblings, data, errors);
+  keyClash(dim, values, taken, data, errors);
   return errors;
 }
 
@@ -58,10 +122,10 @@ export function validateRecord(dim: Dimension, values: Values, data: AppData, re
  * The key attributes together identify a record: no other record of the dimension may have the same values for all
  * of them. With one key attribute that's "unique"; with several (e.g. Currency + FX Type) each part may repeat.
  */
-function keyClash(dim: Dimension, values: Values, siblings: readonly { values: Values }[], data: AppData, errors: FieldErrors) {
-  const keys = dim.attributes.filter((a) => a.isKey);
+function keyClash(dim: Dimension, values: Values, taken: Taken, data: AppData, errors: FieldErrors) {
+  const keys = keyAttributes(dim);
   if (keys.length === 0 || keys.some((k) => isEmpty(values[k.id]) || errors[k.id])) return;
-  if (!siblings.some((r) => keys.every((k) => r.values[k.id] === values[k.id]))) return;
+  if (!taken.key(keys.map((k) => values[k.id]!))) return;
   const message =
     keys.length === 1
       ? `Must be unique: "${values[keys[0].id]}" already exists`

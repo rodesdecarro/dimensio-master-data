@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { matchesFilter, type Filters } from '../../../domain/filter';
 import { compareRecords, formatValue } from '../../../domain/template';
 import { type Lookup } from '../../../domain/dataIndex';
-import type { Attribute, DataRecord, Dimension, Values } from '../../../domain/types';
+import { naturalOrder, type Attribute, type DataRecord, type Dimension, type Values } from '../../../domain/types';
 
 export interface GridRow {
   rec: DataRecord;
@@ -64,8 +64,7 @@ export function useGridRows({ dimension, lookup, attributes, columns, search, fi
     return [...all].sort((a, b) => {
       const va = a.values[sort.attrId];
       const vb = b.values[sort.attrId];
-      const cmp =
-        typeof va === 'number' && typeof vb === 'number' ? va - vb : a.cells[sort.attrId].localeCompare(b.cells[sort.attrId], undefined, { numeric: true });
+      const cmp = typeof va === 'number' && typeof vb === 'number' ? va - vb : naturalOrder.compare(a.cells[sort.attrId], b.cells[sort.attrId]);
       return cmp * sort.dir;
     });
   }, [all, sort]);

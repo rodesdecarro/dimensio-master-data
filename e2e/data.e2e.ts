@@ -42,6 +42,17 @@ test('importing a file that is not an export is refused', async ({ page }) => {
   await expect(page.getByText('9 record(s)')).toBeVisible();
 });
 
+test('importing an export with a broken structure is refused, saying what is wrong; the data stays', async ({ page }) => {
+  let message = '';
+  page.once('dialog', (d) => {
+    message = d.message();
+    void d.accept();
+  });
+  await page.locator('input[type=file]').setInputFiles('e2e/fixtures/broken-export.json'); // Region has no attributes list
+  await expect.poll(() => message).toContain('Import failed: The file has 1 problem(s):\n• Dimension "Region" has no attributes list.');
+  await expect(page.getByText('9 record(s)')).toBeVisible();
+});
+
 test('Reset demo brings back the demo data', async ({ page }) => {
   await renameRevenue(page, 'Changed revenue');
   acceptNextDialog(page);
