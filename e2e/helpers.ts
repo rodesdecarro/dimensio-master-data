@@ -25,6 +25,14 @@ export const tabs = (page: Page) => page.locator('.topbar-tabs a');
 /** The grid row whose text contains `text`. */
 export const row = (page: Page, text: string) => page.locator('.grid tbody tr', { hasText: text });
 
+/**
+ * Types in the grid's search box. The grid renders only the rows on screen, so a record further down a long list
+ * (e.g. the demo's 100 entities) is found the way a person would: by searching for it.
+ */
+export async function searchFor(page: Page, text: string) {
+  await page.getByPlaceholder('Search…').fill(text);
+}
+
 /** Accepts the next confirm() dialog (deletes, resets). */
 export function acceptNextDialog(page: Page) {
   page.once('dialog', (d) => void d.accept());

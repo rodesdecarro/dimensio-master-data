@@ -20,7 +20,7 @@ import { SearchSelect } from '../../components/SearchSelect';
 import type { Lookup } from '../../domain/dataIndex';
 import { compareRecords, plainText, recordName, renderListItemRich, renderRecord, renderRecordRich } from '../../domain/template';
 import { useStore } from '../../state/store';
-import { useVisibleRange } from './useVisibleRange';
+import { useVisibleRange } from '../../components/useVisibleRange';
 
 /** Height of one tree line in px. Rows have a fixed height so only the ones on screen are rendered. */
 const ROW_HEIGHT = 28;

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ConfigLink } from '../../components/ConfigLink';
+import { useVisibleRange } from '../../components/useVisibleRange';
 import { isActive, type ColumnFilter, type Filters } from '../../domain/filter';
 import { inGrid, sortedAttributes, type DataRecord, type Dimension } from '../../domain/types';
 import { useStore } from '../../state/store';
@@ -8,6 +9,15 @@ import { FilterCell } from './grid/FilterCell';
 import { GridCell } from './grid/GridCell';
 import { useGridRows, type GridSort } from './grid/useGridRows';
 import { deleteRecordChecked, RecordDialog, type DialogState } from './RecordDialog';
+
+/** Height of one grid row in px. Rows are one line high, so only the ones on screen need rendering. */
+const ROW_HEIGHT = 40;
+
+/**
+ * A column's minimum width, from its longest value (capped: longer values end in "…"). Only the rows on screen are
+ * rendered, so without it columns would change width while scrolling.
+ */
+const columnWidth = (chars: number) => `${(Math.min(chars, 32) * 0.4 + 1.5).toFixed(1)}rem`;
 
 /** The maintenance grid of one dimension: toolbar (search, filters, + New), the table and the record dialog. Parts in ./grid/. */
 export function RecordGrid({ dimension }: { dimension: Dimension }) {
@@ -48,7 +58,11 @@ export function RecordGrid({ dimension }: { dimension: Dimension }) {
   const activeFilters = columns.filter((c) => isActive(filters[c.id])).length;
   const total = lookup.recordsOf(dimension.id).length;
   const inheritance = lookup.inheritance(dimension);
-  const { rows, matchedHidden } = useGridRows({ dimension, lookup, attributes, columns, search, filters, sort });
+  const { rows, matchedHidden, longest } = useGridRows({ dimension, lookup, attributes, columns, search, filters, sort });
+
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const { start, end } = useVisibleRange(bodyRef, rows.length, ROW_HEIGHT);
+  const colSpan = columns.length + (canEdit ? 1 : 0);
 
   const setFilter = (attrId: string, f: ColumnFilter) => setFilters((all) => ({ ...all, [attrId]: f }));
 
@@ -112,7 +126,7 @@ export function RecordGrid({ dimension }: { dimension: Dimension }) {
             <thead>
               <tr>
                 {columns.map((c) => (
-                  <th key={c.id} onClick={() => toggleSort(c.id)} className="sortable">
+                  <th key={c.id} onClick={() => toggleSort(c.id)} className="sortable" style={{ minWidth: columnWidth(longest[c.id]) }}>
                     {c.label}
                     {sort?.attrId === c.id && <span className="sort">{sort.dir === 1 ? ' ▲' : ' ▼'}</span>}
                   </th>
@@ -130,9 +144,10 @@ export function RecordGrid({ dimension }: { dimension: Dimension }) {
                 </tr>
               )}
             </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.rec.id} onClick={() => setModal({ mode: 'view', record: row.rec })}>
+            <tbody ref={bodyRef}>
+              {start > 0 && <Spacer height={start * ROW_HEIGHT} colSpan={colSpan} />}
+              {rows.slice(start, end).map((row) => (
+                <tr key={row.rec.id} style={{ height: ROW_HEIGHT }} onClick={() => setModal({ mode: 'view', record: row.rec })}>
                   {columns.map((c) => (
                     <GridCell key={c.id} attr={c} row={row} lookup={lookup} inheritance={inheritance} />
                   ))}
@@ -160,9 +175,10 @@ export function RecordGrid({ dimension }: { dimension: Dimension }) {
                   )}
                 </tr>
               ))}
+              {end < rows.length && <Spacer height={(rows.length - end) * ROW_HEIGHT} colSpan={colSpan} />}
               {rows.length === 0 && (
                 <tr className="no-hover">
-                  <td colSpan={columns.length + (canEdit ? 1 : 0)} className="empty">
+                  <td colSpan={colSpan} className="empty">
                     {search || activeFilters ? 'No records match your search or filters.' : 'No records yet.'}
                   </td>
                 </tr>
@@ -178,5 +194,14 @@ export function RecordGrid({ dimension }: { dimension: Dimension }) {
 
       <RecordDialog dimension={dimension} state={modal} onChange={setModal} />
     </section>
+  );
+}
+
+/** Stands in for the rows above or below the screen, so the scrollbar matches the whole list. */
+function Spacer({ height, colSpan }: { height: number; colSpan: number }) {
+  return (
+    <tr className="spacer no-hover" aria-hidden>
+      <td colSpan={colSpan} style={{ height }} />
+    </tr>
   );
 }

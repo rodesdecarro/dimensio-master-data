@@ -12,7 +12,10 @@ interface Props {
   inheritance: Inheritance;
 }
 
-/** One cell of the maintenance grid. Inherited values are grey (hover: where from); conflicts show "⚠ conflict". */
+/**
+ * One cell of the maintenance grid, one line high: a long value ends in "…" and shows in full on hover.
+ * Inherited values are grey (hover: where from); conflicts show "⚠ conflict".
+ */
 export function GridCell({ attr, row, lookup, inheritance }: Props) {
   const value = row.values[attr.id];
   const content =
@@ -30,20 +33,22 @@ export function GridCell({ attr, row, lookup, inheritance }: Props) {
 
   return (
     <td className={attr.dataType === 'integer' || attr.dataType === 'decimal' ? 'num' : undefined}>
-      {inherited?.kind === 'inherited' ? (
-        <span className="inherited" title={`Inherited from ${titles(inherited.sources)}`}>
-          {content}
-        </span>
-      ) : inherited?.kind === 'conflict' ? (
-        <span
-          className="conflict"
-          title={`Parents disagree:\n${inherited.candidates.map((x) => `${formatValue(attr, x.value, lookup)} from ${titles(x.sources)}`).join('\n')}`}
-        >
-          ⚠ conflict
-        </span>
-      ) : (
-        content
-      )}
+      <div className="cell" title={attr.dataType === 'list' ? undefined : row.cells[attr.id] || undefined}>
+        {inherited?.kind === 'inherited' ? (
+          <span className="inherited" title={`Inherited from ${titles(inherited.sources)}`}>
+            {content}
+          </span>
+        ) : inherited?.kind === 'conflict' ? (
+          <span
+            className="conflict"
+            title={`Parents disagree:\n${inherited.candidates.map((x) => `${formatValue(attr, x.value, lookup)} from ${titles(x.sources)}`).join('\n')}`}
+          >
+            ⚠ conflict
+          </span>
+        ) : (
+          content
+        )}
+      </div>
     </td>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { acceptNextDialog, openRecord, row, signInAs } from './helpers';
+import { acceptNextDialog, openRecord, row, searchFor, signInAs } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await signInAs(page, 'editor');
@@ -66,8 +66,26 @@ test('search and column filters narrow the grid', async ({ page }) => {
   await expect(page.getByText('14 of 100 record(s)')).toBeVisible();
 });
 
+test('a long grid renders only the rows on screen; scrolling or searching brings in the others', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 700 });
+  await page.goto('/data/dim_entity'); // 100 demo entities
+  await expect(page.getByText('100 record(s)')).toBeVisible();
+  await expect(row(page, 'BU_CORP_CH')).toBeVisible();
+  expect(await page.locator('.grid tbody tr').count()).toBeLessThan(60);
+  await expect(row(page, 'PC_US_PET_MKT')).toHaveCount(0); // further down: not rendered yet
+
+  await page.locator('.content').evaluate((c) => (c.scrollTop = c.scrollHeight));
+  await expect(row(page, 'BU_CORP_CH')).toHaveCount(0);
+  await expect(page.locator('.grid tbody tr:not(.spacer)').last()).toBeVisible();
+
+  await page.locator('.content').evaluate((c) => (c.scrollTop = 0));
+  await searchFor(page, 'PC_US_PET_MKT');
+  await expect(row(page, 'PC_US_PET_MKT')).toBeVisible();
+});
+
 test('Esc closes an open picker first, without closing the record (and losing edits)', async ({ page }) => {
   await page.goto('/data/dim_entity');
+  await searchFor(page, 'PC_FR_FOOD_MKT');
   const dialog = await openRecord(page, 'PC_FR_FOOD_MKT');
   await dialog.getByRole('button', { name: 'Edit' }).click();
   await dialog.getByLabel(/^Name/).fill('Changed name');

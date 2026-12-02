@@ -155,6 +155,9 @@ table.grid { border-collapse: collapse; width: 100%; }
 .grid tbody tr:hover:not(.no-hover) { background: var(--subtle); }
 .grid tbody tr:last-child td { border-bottom: none; }
 .grid td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.grid td { white-space: nowrap; }
+.grid td .cell { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; }
+.grid tr.spacer td { padding: 0; border: none; }
 .grid .actions-col { width: 1%; white-space: nowrap; text-align: right; }
 .grid-section > .small, .content > p.small { margin-top: 0.6rem; }
 .grid tr.filter-row th { background: var(--panel); text-transform: none; letter-spacing: 0; padding: 0.35rem 0.5rem; font-weight: normal; vertical-align: top; }
