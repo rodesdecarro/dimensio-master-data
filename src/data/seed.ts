@@ -19,6 +19,9 @@ import { attribute, type AppData, type Attribute, type DataRecord, type Values }
  * CH01 (a Swiss holding) works in USD while its country and business unit say CHF, so its profit centers' parents
  * disagree. The Treasury Center settles it with its own value (USD); Brands & IP is left in conflict to show it.
  *
+ * An entity's ID is coloured by its type (the template compares the reference by the type's Code), and its form starts
+ * Currency on a new row. Currency Rate has a key of two attributes: Currency + Rate Type.
+ *
  * The unit tests use their own fixed data (testFixture.ts), so this can change freely.
  */
 
@@ -49,6 +52,26 @@ const CURRENCIES: [string, string, string, number][] = [
   ['CNY', 'Chinese yuan', '¥', 2],
   ['AUD', 'Australian dollar', 'A$', 2],
   ['JPY', 'Japanese yen', '¥', 0],
+];
+// group currency (USD) per unit of each currency, average rate; closing and budget rates are derived below
+const USD_PER_UNIT: Record<string, number> = {
+  USD: 1,
+  EUR: 1.08,
+  GBP: 1.27,
+  CHF: 1.12,
+  CAD: 0.73,
+  MXN: 0.055,
+  BRL: 0.19,
+  PLN: 0.25,
+  CNY: 0.14,
+  AUD: 0.66,
+  JPY: 0.0067,
+};
+// code, name, factor applied to the average rate
+const RATE_TYPES: [string, string, number][] = [
+  ['AVG', 'Average', 1],
+  ['END', 'Closing', 1.01],
+  ['PLAN', 'Budget', 0.98],
 ];
 const REGIONS: [string, string][] = [
   ['NA', 'North America'],
@@ -241,21 +264,30 @@ export const seedData: AppData = {
       key: 'Entity',
       label: 'Entity',
       description: 'Legal and management entities of the group, in segment, geographic and legal hierarchies.',
-      displayTemplate: '{Name} [color=gray]({ID})[/color][color=red]{IF(Active, "", " inactive")}[/color]',
+      // the ID is coloured by entity type: a reference compares by the key of the record it points to (the type's Code)
+      displayTemplate:
+        '{Name} [color={IFS(Type = "PC", "blue", Type = "CC", "teal", Type = "BU", "purple", Type = "CSEG", "orange", TRUE, "gray")}]({ID})[/color]' +
+        '[color=red]{IF(Active, "", " inactive")}[/color]',
       sortBy: 'att_ent_id',
       attributes: [
         attr('att_ent_id', 'ID', 'ID', 'string', 1, { isKey: true, constraints: { maxLength: 20, pattern: '[A-Z0-9_]+' }, width: '1/4' }),
         nameAttr('att_ent_name', 2),
         attr('att_ent_active', 'Active', 'Active', 'boolean', 3, { width: '1/4' }),
-        ref('att_ent_type', 'Type', 'Entity type', 'dim_entity_type', 4, { required: true }),
-        ref('att_ent_segment', 'Segment', 'Segment', 'dim_segment', 5),
-        ref('att_ent_class', 'Class', 'Entity class', 'dim_entity_class', 6),
-        ref('att_ent_country', 'Country', 'Country', 'dim_country', 7, { inherit: { listId: 'att_ent_children', fieldId: 'att_ent_ch_entity' } }),
-        ref('att_ent_currency', 'Currency', 'Currency', 'dim_currency', 8, {
+        ref('att_ent_type', 'Type', 'Entity type', 'dim_entity_type', 4, { required: true, width: '1/4' }),
+        ref('att_ent_segment', 'Segment', 'Segment', 'dim_segment', 5, { width: '1/4' }),
+        ref('att_ent_class', 'Class', 'Entity class', 'dim_entity_class', 6, { width: '1/4' }),
+        // starts a new row even though it would fit next to Class: currency, country and legal name belong together
+        ref('att_ent_currency', 'Currency', 'Currency', 'dim_currency', 7, {
           required: true,
+          width: '1/4',
+          newLine: true,
           inherit: { listId: 'att_ent_children', fieldId: 'att_ent_ch_entity' }, // set where it changes; children inherit
         }),
-        attr('att_ent_legal', 'Legal_Name', 'Legal name', 'string', 9, { constraints: { maxLength: 120 }, width: '1/3', showInGrid: false }),
+        ref('att_ent_country', 'Country', 'Country', 'dim_country', 8, {
+          width: '1/4',
+          inherit: { listId: 'att_ent_children', fieldId: 'att_ent_ch_entity' },
+        }),
+        attr('att_ent_legal', 'Legal_Name', 'Legal name', 'string', 9, { constraints: { maxLength: 120 }, width: '1/2', showInGrid: false }),
         attr('att_ent_children', 'Children', 'Children', 'list', 10, {
           list: {
             sortBy: 'att_ent_ch_order',
@@ -346,6 +378,29 @@ export const seedData: AppData = {
       ],
     },
     {
+      id: 'dim_rate_type',
+      key: 'RateType',
+      label: 'Rate Type',
+      description: 'Kinds of exchange rate.',
+      displayTemplate: '{Name}',
+      sortBy: 'att_rt_code',
+      attributes: [codeAttr('att_rt_code', 1, 10, '[A-Z]+'), nameAttr('att_rt_name', 2)],
+    },
+    {
+      id: 'dim_currency_rate',
+      key: 'CurrencyRate',
+      label: 'Currency Rate',
+      description: 'Exchange rates to the group currency (USD): one per currency and rate type.',
+      displayTemplate: '{Currency} · {Rate_Type} [color=gray]({Rate})[/color]',
+      sortBy: 'att_cr_cur',
+      attributes: [
+        // a key of two attributes: each currency has several rates, each rate type several currencies, but one of each pair
+        ref('att_cr_cur', 'Currency', 'Currency', 'dim_currency', 1, { isKey: true, width: '1/4' }),
+        ref('att_cr_type', 'Rate_Type', 'Rate type', 'dim_rate_type', 2, { isKey: true, width: '1/4' }),
+        attr('att_cr_rate', 'Rate', 'USD per unit', 'decimal', 3, { required: true, constraints: { min: 0, decimals: 6 }, width: '1/4' }),
+      ],
+    },
+    {
       id: 'dim_status',
       key: 'WorkflowStatus',
       label: 'Workflow Status',
@@ -425,6 +480,16 @@ export const seedData: AppData = {
   records: [
     ...CURRENCIES.map(([code, name, symbol, dec]) =>
       rec(`rec_cur_${code}`, 'dim_currency', { att_cur_code: code, att_cur_name: name, att_cur_symbol: symbol, att_cur_dec: dec }),
+    ),
+    ...RATE_TYPES.map(([code, name]) => rec(`rec_rt_${code}`, 'dim_rate_type', { att_rt_code: code, att_rt_name: name })),
+    ...CURRENCIES.flatMap(([code]) =>
+      RATE_TYPES.map(([type, , factor]) =>
+        rec(`rec_cr_${code}_${type}`, 'dim_currency_rate', {
+          att_cr_cur: `rec_cur_${code}`,
+          att_cr_type: `rec_rt_${type}`,
+          att_cr_rate: Number((USD_PER_UNIT[code] * factor).toPrecision(4)),
+        }),
+      ),
     ),
     ...REGIONS.map(([code, name]) => rec(`rec_reg_${code}`, 'dim_region', { att_reg_code: code, att_reg_name: name })),
     ...COUNTRIES.map(([code, name, region, cur]) =>

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildHierarchy, findCycles, flattenTree, hierarchyOptions } from '../domain/hierarchy';
 import { inheritanceOf } from '../domain/inheritance';
 import { validateDimension } from '../domain/integrity';
-import { renderRecord } from '../domain/template';
+import { renderRecord, renderRecordRich } from '../domain/template';
+import { COLORS } from '../domain/templateLang';
 import { makeLookup } from '../domain/dataIndex';
 import { listItems } from '../domain/types';
 import { validateRecord } from '../domain/validation';
@@ -112,5 +113,31 @@ describe('demo data', () => {
     const lookup = makeLookup(data);
     expect(renderRecord(entityDim, byCode('PC_AU_PET_FAC'), lookup)).toBe('Pet Australia – Sydney Plant (closed) (PC_AU_PET_FAC) inactive');
     expect(renderRecord(entityDim, byCode('BU_PET_AU'), lookup)).toBe('Pet Australia (BU_PET_AU)');
+  });
+
+  it('entity IDs are coloured by entity type', () => {
+    const lookup = makeLookup(data);
+    const idColor = (code: string) => renderRecordRich(entityDim, byCode(code), lookup).find((seg) => seg.text === `(${code})`)?.color;
+    expect(idColor('PC_FR_FOOD_MKT')).toBe(COLORS.blue);
+    expect(idColor('CC_FR01')).toBe(COLORS.teal);
+    expect(idColor('BU_FOOD_FR')).toBe(COLORS.purple);
+    expect(idColor('CS_FR_FOOD')).toBe(COLORS.orange);
+    expect(idColor('TOT_GEO')).toBe(COLORS.gray);
+  });
+
+  it('currency rates: one per currency and rate type (a key of two attributes)', () => {
+    const rates = data.records.filter((r) => r.dimensionId === 'dim_currency_rate');
+    const currencies = data.records.filter((r) => r.dimensionId === 'dim_currency');
+    expect(rates.length).toBe(currencies.length * 3);
+    expect(new Set(rates.map((r) => `${r.values.att_cr_cur}|${r.values.att_cr_type}`)).size).toBe(rates.length);
+    const rateDim = data.dimensions.find((d) => d.id === 'dim_currency_rate')!;
+    expect(rateDim.attributes.filter((a) => a.isKey).map((a) => a.key)).toEqual(['Currency', 'Rate_Type']);
+    expect(
+      renderRecord(
+        rateDim,
+        rates.find((r) => r.id === 'rec_cr_EUR_AVG')!,
+        makeLookup(data),
+      ),
+    ).toBe('EUR Euro · Average (1.08)');
   });
 });
