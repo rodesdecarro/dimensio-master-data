@@ -47,7 +47,17 @@ export function AttributeEditor({ attr, index, total, savedKey, draft, savedKeys
 
   return (
     <div className={nested ? 'attr-card nested' : 'attr-card'}>
-      <AttributeHeader attr={attr} set={set} index={index} total={total} savedKey={savedKey} nested={nested} onMove={onMove} onRemove={onRemove} />
+      <AttributeHeader
+        attr={attr}
+        set={set}
+        index={index}
+        total={total}
+        savedKey={savedKey}
+        nested={nested}
+        otherKeys={draft.attributes.some((a) => a.isKey && a.id !== attr.id)}
+        onMove={onMove}
+        onRemove={onRemove}
+      />
       <ConstraintsSection attr={attr} set={set} draft={draft} />
       {!nested && <InheritSection attr={attr} set={set} draft={draft} />}
       {attr.dataType === 'list' && (

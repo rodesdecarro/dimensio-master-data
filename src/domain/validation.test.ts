@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { dataset, date, dimension, record } from '../test/builders';
+import { dataset, date, decimal, dimension, record, ref, text } from '../test/builders';
 import { validateDimension } from './integrity';
+import { suggestTemplate } from './template';
 import { validateRecord } from './validation';
 
 describe('dates', () => {
@@ -20,5 +21,53 @@ describe('dates', () => {
   it('rejects impossible min / max dates in the configuration', () => {
     const bad = dimension('Event', [date('When', { constraints: { minDate: '2026-02-30' } })]);
     expect(validateDimension(bad, dataset([bad], [record(bad, 'e1', {})])).errors).toEqual([expect.stringContaining('min date is not a valid date')]);
+  });
+});
+
+describe('keys made of several attributes (e.g. Currency Rate: Currency + FX Type)', () => {
+  const currency = dimension('Currency', [text('Code', { isKey: true })]);
+  const fxType = dimension('FX_Type', [text('Code', { isKey: true })]);
+  const rate = dimension('Rate', [ref('Currency', 'Currency', { isKey: true }), ref('FX_Type', 'FX_Type', { isKey: true }), decimal('Plan_Rate')]);
+  const data = dataset(
+    [currency, fxType, rate],
+    [
+      record(currency, 'EUR', { Code: 'EUR' }),
+      record(currency, 'USD', { Code: 'USD' }),
+      record(fxType, 'AVG', { Code: 'AVG' }),
+      record(fxType, 'END', { Code: 'END' }),
+      record(rate, 'r1', { Currency: 'EUR', FX_Type: 'AVG', Plan_Rate: 1.1 }),
+    ],
+  );
+  const check = (values: Record<string, string>, id?: string) => validateRecord(rate, values, data, id);
+
+  it('each part may repeat; only the combination must be unique', () => {
+    expect(check({ Currency: 'EUR', FX_Type: 'END' })).toEqual({}); // same currency, other FX type
+    expect(check({ Currency: 'USD', FX_Type: 'AVG' })).toEqual({}); // same FX type, other currency
+    const dup = check({ Currency: 'EUR', FX_Type: 'AVG' });
+    expect(dup.Currency).toBe('Key must be unique: Currency + FX_Type = EUR + AVG already exists');
+    expect(dup.FX_Type).toBe(dup.Currency);
+  });
+
+  it('a record can be saved again with its own key', () => {
+    expect(check({ Currency: 'EUR', FX_Type: 'AVG' }, 'r1')).toEqual({});
+  });
+
+  it('every part of the key is required', () => {
+    expect(check({ Currency: 'EUR' }).FX_Type).toBe('Required');
+  });
+
+  it('the suggested display template shows every part of the key', () => {
+    expect(suggestTemplate(rate)).toBe('{Currency} {FX_Type}');
+  });
+
+  it('a single key attribute is unique on its own, as before', () => {
+    expect(validateRecord(currency, { Code: 'EUR' }, data).Code).toBe('Must be unique: "EUR" already exists');
+  });
+
+  it('changing the configuration to a combined key is checked against the existing records', () => {
+    const byCurrencyOnly = { ...rate, attributes: rate.attributes.map((a) => (a.key === 'FX_Type' ? { ...a, isKey: false } : a)) };
+    const twoEuroRates = dataset(data.dimensions, [...data.records, record(rate, 'r2', { Currency: 'EUR', FX_Type: 'END', Plan_Rate: 1.2 })]);
+    expect(validateDimension(rate, twoEuroRates).errors).toEqual([]);
+    expect(validateDimension(byCurrencyOnly, twoEuroRates).errors).toEqual([expect.stringContaining('Must be unique')]);
   });
 });

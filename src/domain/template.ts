@@ -51,13 +51,17 @@ export function renderTemplate(template: string, attrs: Attribute[], values: Val
   return plainText(renderTemplateRich(template, attrs, values, lookup, depth));
 }
 
-/** Sensible default template for a dimension, e.g. "{Alias} ({ID})". */
+/** Sensible default template for a dimension, e.g. "{Alias} ({ID})", or "{Currency} {FX_Type}" for a key of two parts. */
 export function suggestTemplate(dim: Dimension): string {
   const attrs = sortedAttributes(dim);
-  const key = attrs.find((a) => a.isKey);
+  const key = attrs
+    .filter((a) => a.isKey)
+    .map((a) => `{${a.key}}`)
+    .join(' ');
   const text = attrs.find((a) => a.dataType === 'string' && !a.isKey);
-  if (key && text) return `{${text.key}} ({${key.key}})`;
-  const first = key ?? text ?? attrs[0];
+  if (key && text) return `{${text.key}} (${key})`;
+  if (key) return key;
+  const first = text ?? attrs[0];
   return first ? `{${first.key}}` : '';
 }
 

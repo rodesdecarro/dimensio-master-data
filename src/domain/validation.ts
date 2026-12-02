@@ -46,11 +46,27 @@ export function validateRecord(dim: Dimension, values: Values, data: AppData, re
       errors[attr.id] = error;
       continue;
     }
-    if ((attr.unique || attr.isKey) && !isEmpty(value) && siblings.some((r) => r.values[attr.id] === value)) {
+    if (attr.unique && !isEmpty(value) && siblings.some((r) => r.values[attr.id] === value)) {
       errors[attr.id] = `Must be unique: "${value}" already exists`;
     }
   }
+  keyClash(dim, values, siblings, data, errors);
   return errors;
+}
+
+/**
+ * The key attributes together identify a record: no other record of the dimension may have the same values for all
+ * of them. With one key attribute that's "unique"; with several (e.g. Currency + FX Type) each part may repeat.
+ */
+function keyClash(dim: Dimension, values: Values, siblings: readonly { values: Values }[], data: AppData, errors: FieldErrors) {
+  const keys = dim.attributes.filter((a) => a.isKey);
+  if (keys.length === 0 || keys.some((k) => isEmpty(values[k.id]) || errors[k.id])) return;
+  if (!siblings.some((r) => keys.every((k) => r.values[k.id] === values[k.id]))) return;
+  const message =
+    keys.length === 1
+      ? `Must be unique: "${values[keys[0].id]}" already exists`
+      : `Key must be unique: ${keys.map((k) => k.label).join(' + ')} = ${keys.map((k) => describe(k, values[k.id], data, false)).join(' + ')} already exists`;
+  for (const k of keys) errors[k.id] = message;
 }
 
 function validateValue(attr: Attribute, v: Value | undefined, data: AppData): string | null {
@@ -175,8 +191,8 @@ function selfReferenceLoop(attr: Attribute, value: Value | undefined, data: AppD
 }
 
 /** Readable value for messages: references show the record's name. */
-function describe(f: Attribute, v: Value | undefined, data: AppData): string {
-  return f.dataType === 'reference' && f.reference ? recordName(String(v), makeLookup(data)) : `"${v}"`;
+function describe(f: Attribute, v: Value | undefined, data: AppData, quote = true): string {
+  return f.dataType === 'reference' && f.reference ? recordName(String(v), makeLookup(data)) : quote ? `"${v}"` : String(v);
 }
 
 /**

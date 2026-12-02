@@ -54,7 +54,11 @@ export interface Attribute {
   dataType: DataType;
   required: boolean; // for a list: at least one item
   unique: boolean; // for an item field: unique among the items of the same list
-  isKey: boolean; // business key: implies required + unique
+  /**
+   * Part of the record's key: required. The key attributes together must be unique: one key attribute is unique on
+   * its own; several (e.g. Currency + FX Type) only as a combination (see keyClash in validation.ts).
+   */
+  isKey: boolean;
   constraints: Constraints;
   order: number; // position in forms and grids
   /** Show as a column in the maintenance grid. Unset = default (yes, except lists); see inGrid. Not used on item fields. */
@@ -159,12 +163,12 @@ export function isEmpty(v: Value | undefined): boolean {
 }
 
 /**
- * Builds an attribute, filling in the defaults: label = key, a key attribute is required and unique,
- * otherwise neither, no constraints. Used by the configuration editor, the demo data and the tests.
+ * Builds an attribute, filling in the defaults: label = key, a key attribute is required (its uniqueness comes from
+ * the key rule, so that several attributes can form a key together), not unique on its own, no constraints. Used by the configuration editor, the demo data and the tests.
  */
 export function attribute(a: Pick<Attribute, 'id' | 'key' | 'dataType' | 'order'> & Partial<Attribute>): Attribute {
   const isKey = a.isKey ?? false;
-  return { label: a.key, required: isKey, unique: isKey, isKey, constraints: {}, ...a };
+  return { label: a.key, required: isKey, unique: false, isKey, constraints: {}, ...a };
 }
 
 export function blankAttribute(order: number): Attribute {

@@ -10,12 +10,16 @@ interface Props {
   /** key as currently saved (undefined for a new attribute), to flag renames */
   savedKey?: string;
   nested?: boolean;
+  /** other attributes of the dimension are keys too: together they form the key */
+  otherKeys?: boolean;
   onMove(dir: -1 | 1): void;
   onRemove(): void;
 }
 
 /** First row of the attribute card: key, label, type, flags (key / required / unique) and move / remove buttons. */
-export function AttributeHeader({ attr, set, index, total, savedKey, nested, onMove, onRemove }: Props) {
+export function AttributeHeader({ attr, set, index, total, savedKey, nested, otherKeys, onMove, onRemove }: Props) {
+  // the only key attribute is unique by definition; a part of a key with several attributes is unique only if ticked
+  const soleKey = attr.isKey && !otherKeys;
   const renamed = savedKey !== undefined && savedKey !== attr.key;
   const types = DATA_TYPES.filter((t) => !nested || t !== 'list');
 
@@ -63,13 +67,13 @@ export function AttributeHeader({ attr, set, index, total, savedKey, nested, onM
       </label>
       <div className="flags">
         {!nested && (
-          <label>
+          <label title="Identifies the record. With several key attributes (e.g. Currency + FX Type), only their combination must be unique.">
             <input
               type="checkbox"
               checked={attr.isKey}
               disabled={noKey(attr.dataType)}
-              // a key is required and unique, and can't inherit
-              onChange={(e) => set({ isKey: e.target.checked, ...(e.target.checked ? { required: true, unique: true, inherit: undefined } : {}) })}
+              // a key is required and can't inherit; its uniqueness comes from the key as a whole
+              onChange={(e) => set({ isKey: e.target.checked, ...(e.target.checked ? { required: true, inherit: undefined } : {}) })}
             />
             Key
           </label>
@@ -78,11 +82,19 @@ export function AttributeHeader({ attr, set, index, total, savedKey, nested, onM
           <input type="checkbox" checked={attr.required || attr.isKey} disabled={attr.isKey} onChange={(e) => set({ required: e.target.checked })} />
           Required
         </label>
-        <label title={nested ? 'No two items of the same list may have the same value' : undefined}>
+        <label
+          title={
+            nested
+              ? 'No two items of the same list may have the same value'
+              : attr.isKey && otherKeys
+                ? 'Part of a key with several attributes: the combination is unique; tick to make this attribute unique on its own too'
+                : undefined
+          }
+        >
           <input
             type="checkbox"
-            checked={attr.unique || attr.isKey}
-            disabled={attr.isKey || noKey(attr.dataType)}
+            checked={attr.unique || soleKey}
+            disabled={soleKey || noKey(attr.dataType)}
             onChange={(e) => set({ unique: e.target.checked, ...(e.target.checked ? { inherit: undefined } : {}) })}
           />
           {nested ? 'Unique in list' : 'Unique'}
