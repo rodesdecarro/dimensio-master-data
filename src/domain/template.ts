@@ -1,5 +1,5 @@
 import type { Lookup } from './dataIndex';
-import { plainText, renderTemplateNodes, type FieldResolver, type Rich, type XValue } from './templateLang';
+import { plainText, renderTemplateNodes, toText, type FieldResolver, type Rich, type XValue } from './templateLang';
 import {
   compareValues,
   isEmpty,
@@ -20,7 +20,10 @@ export { plainText } from './templateLang';
 
 const MAX_DEPTH = 3; // protects against reference cycles (A -> B -> A ...)
 
-/** Formula value of a field: numbers stay numbers, references bring their target's (formatted) display text. */
+/**
+ * Formula value of a field: numbers stay numbers; references bring their target's (formatted) display text, plus its
+ * key for comparisons and calculations.
+ */
 function fieldValue(attr: Attribute, value: Value | undefined, lookup: Lookup, depth: number): XValue {
   if (isEmpty(value)) return '';
   switch (attr.dataType) {
@@ -29,12 +32,34 @@ function fieldValue(attr: Attribute, value: Value | undefined, lookup: Lookup, d
       return typeof value === 'number' ? value : String(value);
     case 'boolean':
       return value === true;
-    case 'reference':
+    case 'reference': {
+      const key = referenceKey(String(value), lookup, depth);
+      return key === undefined ? { rich: formatValueRich(attr, value, lookup, depth) } : { rich: formatValueRich(attr, value, lookup, depth), key };
+    }
     case 'list':
       return { rich: formatValueRich(attr, value, lookup, depth) };
     default:
       return String(value);
   }
+}
+
+/**
+ * The key of a referenced record, as a formula compares it: the key attribute's value, or for a key of several
+ * attributes their values joined by " + " (e.g. "EUR + AVG"). A key that is itself a reference uses that record's key.
+ * Undefined when the record is missing or its dimension has no key (then the display text is compared).
+ */
+function referenceKey(id: string, lookup: Lookup, depth: number): string | number | boolean | undefined {
+  const rec = lookup.record(id);
+  const dim = rec && lookup.dimension(rec.dimensionId);
+  const keys = dim ? sortedAttributes(dim).filter((a) => a.isKey) : [];
+  if (!rec || keys.length === 0 || depth > MAX_DEPTH) return undefined;
+  const parts = keys.map((k) => {
+    const v = rec.values[k.id];
+    if (isEmpty(v)) return '';
+    if (k.dataType === 'reference') return referenceKey(String(v), lookup, depth + 1) ?? '';
+    return typeof v === 'number' || typeof v === 'boolean' ? v : String(v);
+  });
+  return parts.length === 1 ? parts[0] : parts.map((p) => toText(p)).join(' + ');
 }
 
 /** Renders a template whose fields are `attrs`, against `values`, as styled segments. */

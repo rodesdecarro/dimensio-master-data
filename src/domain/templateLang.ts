@@ -8,6 +8,8 @@
  *
  * Formulas: numbers, "text" (use "" for a quote), field keys, TRUE/FALSE, operators = <> < > <= >= & + - * /,
  * functions IF IFS AND OR NOT ISBLANK ROUND ABS UPPER LOWER (case-insensitive).
+ * A Reference field shows its target's display text, but compares (and calculates) by the target's key:
+ * {IF(Entity_Category = 4, "teal", "gray")} works whatever the category is called.
  *
  * Safety: templates are parsed into styled segments and never into HTML; field values are never parsed as markup.
  */
@@ -46,19 +48,26 @@ export function toColor(name: string): string | undefined {
 
 // ---------- formula values ----------
 
-/** Rich values come from reference fields (which render with their own, possibly formatted, template). */
-export type XValue = number | boolean | string | { rich: Rich };
+type Scalar = number | boolean | string;
+/**
+ * Rich values come from reference fields (which render with their own, possibly formatted, template). `key` is the
+ * referenced record's key: comparisons and arithmetic use it instead of the displayed text.
+ */
+export type XValue = Scalar | { rich: Rich; key?: Scalar };
 
 export class FormulaError extends Error {}
 
-const isRich = (v: XValue): v is { rich: Rich } => typeof v === 'object';
+const isRich = (v: XValue): v is { rich: Rich; key?: Scalar } => typeof v === 'object';
+/** What a comparison or a calculation sees: a reference's key, anything else as is. */
+const keyOf = (v: XValue): XValue => (isRich(v) && v.key !== undefined ? v.key : v);
 export function toText(v: XValue): string {
   if (isRich(v)) return plainText(v.rich);
   if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
   if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(12)));
   return v;
 }
-function toNumber(v: XValue, what: string): number {
+function toNumber(x: XValue, what: string): number {
+  const v = keyOf(x);
   if (typeof v === 'number') return v;
   if (typeof v === 'boolean') return v ? 1 : 0;
   const t = toText(v).trim();
@@ -72,7 +81,8 @@ function truthy(v: XValue): boolean {
   return t !== '' && t !== 'FALSE' && t !== '0';
 }
 const numeric = (v: XValue) => typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)));
-function compare(a: XValue, b: XValue): number {
+function compare(x: XValue, y: XValue): number {
+  const [a, b] = [keyOf(x), keyOf(y)];
   if (numeric(a) && numeric(b)) return toNumber(a, '') - toNumber(b, '');
   if (typeof a === 'boolean' && typeof b === 'boolean') return Number(a) - Number(b);
   return toText(a).localeCompare(toText(b), undefined, { sensitivity: 'accent' }); // case-insensitive, like Excel

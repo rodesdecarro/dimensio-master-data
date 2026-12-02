@@ -86,7 +86,9 @@ function SyntaxHelp() {
             <td>
               <code>{'{Alias}'}</code>
             </td>
-            <td>a field's value (a Reference shows the target's own display template)</td>
+            <td>
+              a field's value (a Reference shows the target's own display template, but compares by its key: <code>{'{IF(Category = 4, …)}'}</code>)
+            </td>
           </tr>
           <tr>
             <td>
