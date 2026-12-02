@@ -54,7 +54,7 @@ export function RecordForm({ dimension, initial, recordId, readOnly, onSave, act
           const own = values[attr.id];
           const shown = parents?.kind === 'inherited' && isEmpty(own) ? formatValue(attr, parents.value, lookup) : undefined;
           return (
-            <div key={attr.id} className="field" data-width={attr.width}>
+            <div key={attr.id} className="field" data-width={attr.width} data-new-line={attr.newLine || undefined}>
               <label htmlFor={`f_${attr.id}`}>
                 {attr.label || attr.key || <em className="muted">unnamed</em>}
                 {(attr.required || attr.isKey) && !readOnly && <span className="req">*</span>}

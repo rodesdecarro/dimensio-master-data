@@ -22,6 +22,10 @@ export function DisplaySection({ attr, set }: { attr: Attribute; set: SetAttribu
           ))}
         </select>
       </label>
+      <label className="inline" title="Start this field on a new row of the record form, even when it would fit next to the previous one.">
+        <input type="checkbox" checked={!!attr.newLine} onChange={(e) => set({ newLine: e.target.checked || undefined })} />
+        New line
+      </label>
       <label className="inline" title="Show as a column in the Maintenance grid (lists are hidden unless ticked). Search covers all attributes either way.">
         <input type="checkbox" checked={inGrid(attr)} onChange={(e) => set({ showInGrid: e.target.checked })} />
         Show in grid

@@ -180,15 +180,17 @@ button.toggled { background: var(--primary-soft); border-color: var(--primary); 
 .record-form { display: flex; flex-direction: column; gap: 0.85rem; container-type: inline-size; }
 /* Record form layout: 12-column grid; each field spans its configured width (Attribute.width) and fields flow in
    configured order, side by side while they fit. Sizes follow the form's own width (container queries), not the
-   window, so the dialog, the config preview and narrow screens all adapt: no field gets narrower than ~160px. */
+   window, so the dialog, the config preview and narrow screens all adapt: no field gets narrower than ~160px.
+   A field with "New line" (Attribute.newLine) starts a row. Width and start are separate variables so they combine. */
 .form-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0.85rem 1rem; }
-.form-grid > * { grid-column: span 12; min-width: 0; }
-.form-grid > .field[data-width='1/2'] { grid-column: span 6; }
-.form-grid > .field[data-width='1/3'] { grid-column: span 4; }
-.form-grid > .field[data-width='1/4'] { grid-column: span 3; }
-@container (max-width: 700px) { .form-grid > .field[data-width='1/4'] { grid-column: span 6; } }
-@container (max-width: 520px) { .form-grid > .field[data-width='1/3'] { grid-column: span 6; } }
-@container (max-width: 400px) { .form-grid > .field[data-width] { grid-column: span 12; } }
+.form-grid > * { grid-column: var(--start, auto) / span var(--span, 12); min-width: 0; }
+.form-grid > .field[data-width='1/2'] { --span: 6; }
+.form-grid > .field[data-width='1/3'] { --span: 4; }
+.form-grid > .field[data-width='1/4'] { --span: 3; }
+.form-grid > .field[data-new-line] { --start: 1; }
+@container (max-width: 700px) { .form-grid > .field[data-width='1/4'] { --span: 6; } }
+@container (max-width: 520px) { .form-grid > .field[data-width='1/3'] { --span: 6; } }
+@container (max-width: 400px) { .form-grid > .field[data-width] { --span: 12; } }
 .field label { display: flex; align-items: center; gap: 0.3rem; font-weight: 600; margin-bottom: 0.25rem; }
 .req { color: var(--danger); }
 .tag { font-size: 0.7rem; font-weight: 600; background: var(--primary-soft); color: var(--primary); border-radius: 999px; padding: 0 0.4rem; }

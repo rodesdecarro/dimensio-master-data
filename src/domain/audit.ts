@@ -98,6 +98,7 @@ const ATTRIBUTE_PROPS: [keyof Attribute, string][] = [
   ['reference', 'reference'],
   ['list', 'item fields / order'],
   ['width', 'form width'],
+  ['newLine', 'new line in form'],
 ];
 
 /** Readable summary of a configuration change, e.g. "Added attribute Email (string)", "Renamed key Alias → Name". */

@@ -464,6 +464,10 @@ describe('grid columns ("In grid")', () => {
     const half = { ...entity, attributes: entity.attributes.map((a) => (a.key === 'Category' ? { ...a, width: '1/2' as const } : a)) };
     expect(describeDimensionChange(entity, half)).toEqual(['Changed Category: form width']);
   });
+  it('the log notes "new line" changes', () => {
+    const own = { ...entity, attributes: entity.attributes.map((a) => (a.key === 'Category' ? { ...a, newLine: true } : a)) };
+    expect(describeDimensionChange(entity, own)).toEqual(['Changed Category: new line in form']);
+  });
   it('the log notes only effective changes', () => {
     const show = { ...entity, attributes: entity.attributes.map((a) => (a.key === 'Emails' ? { ...a, showInGrid: true } : a)) };
     expect(describeDimensionChange(entity, show)).toEqual(['Shown in grid: Emails']);

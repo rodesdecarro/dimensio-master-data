@@ -65,6 +65,8 @@ export interface Attribute {
   showInGrid?: boolean;
   /** Share of the form row the field takes in the record form (unset = full width). Narrow forms widen it; see .record-form in styles.css. Not used on item fields. */
   width?: FieldWidth;
+  /** Start a new row in the record form, even when the field would fit next to the previous one. Not used on item fields. */
+  newLine?: boolean;
   reference?: ReferenceConfig; // only when dataType === 'reference'
   list?: ListConfig; // only when dataType === 'list'
   /**

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { acceptNextDialog, openRecord, signInAs } from './helpers';
 
 test('removing the hierarchy an attribute inherits from: the setting stays visible so it can be cleared', async ({ page }) => {
@@ -49,4 +49,30 @@ test('a key of several attributes: each part may repeat, the combination may not
   await dialog.getByLabel(/^Name/).fill('North America');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog.locator('.error', { hasText: 'Key must be unique: Code + Name = NA + North America already exists' }).first()).toBeVisible();
+});
+
+test('"New line" starts a field on a new row of the record form, whatever its width', async ({ page }) => {
+  await signInAs(page, 'admin');
+  const field = (dialog: Locator, label: string) => dialog.locator('.field', { has: page.locator('label', { hasText: new RegExp(`^${label}`) }) });
+
+  // demo Entity: ID (1/4), Name (1/2) and Active (1/4) share the first row
+  await page.goto('/data/dim_entity');
+  let dialog = await openRecord(page, 'BU_CORP_CH');
+  let [id, active] = [await field(dialog, 'ID').boundingBox(), await field(dialog, 'Active').boundingBox()];
+  expect(active!.y).toBe(id!.y);
+  await page.keyboard.press('Escape');
+
+  await page.goto('/config/dim_entity');
+  const card = page.locator('.attr-card:not(.nested)', { has: page.locator('input[value="Active"]') });
+  await card.getByRole('checkbox', { name: 'New line' }).check();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Unsaved changes')).toHaveCount(0);
+
+  // now Active starts the second row, below ID, still a quarter wide
+  await page.goto('/data/dim_entity');
+  dialog = await openRecord(page, 'BU_CORP_CH');
+  [id, active] = [await field(dialog, 'ID').boundingBox(), await field(dialog, 'Active').boundingBox()];
+  expect(active!.y).toBeGreaterThan(id!.y);
+  expect(active!.x).toBe(id!.x);
+  expect(active!.width).toBe(id!.width);
 });
