@@ -168,10 +168,6 @@ export function HierarchyPage() {
       <main className="content">
         <div className="toolbar">
           <h1>Hierarchy</h1>
-          <div className="toolbar-actions">
-            <button onClick={() => setCollapsed(new Set())}>Expand all</button>
-            <button onClick={() => setCollapsed(new Set(parentRowKeys(roots)))}>Collapse all</button>
-          </div>
         </div>
 
         <section className="card hierarchy-controls">
@@ -247,6 +243,17 @@ export function HierarchyPage() {
         )}
 
         <section className="card tree-card">
+          {roots.length > 0 && (
+            // right above the tree they act on
+            <div className="tree-actions">
+              <button type="button" className="small" onClick={() => setCollapsed(new Set())}>
+                Expand all
+              </button>
+              <button type="button" className="small" onClick={() => setCollapsed(new Set(parentRowKeys(roots)))}>
+                Collapse all
+              </button>
+            </div>
+          )}
           {roots.length ? (
             <div ref={treeRef} className="tree" style={{ height: rows.length * ROW_HEIGHT, paddingTop: start * ROW_HEIGHT }}>
               {rows.slice(start, end).map(renderRow)}
