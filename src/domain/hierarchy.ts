@@ -153,6 +153,39 @@ export function flattenTree(nodes: TreeNode[], depth = 0, seen = new Set<string>
   });
 }
 
+/** One line of the tree view. `key` is the node's path of record ids, unique even when a record has several parents. */
+export interface TreeRow {
+  node: TreeNode;
+  key: string;
+  depth: number;
+}
+
+/**
+ * The tree as the lines to show, in order: every node whose ancestors are all expanded. `collapsed` holds row keys.
+ * The view renders only the rows on screen, so a big hierarchy (a record with several parents repeats its whole
+ * subtree under each) stays fast.
+ */
+export function visibleRows(nodes: TreeNode[], collapsed: ReadonlySet<string>): TreeRow[] {
+  const rows: TreeRow[] = [];
+  const walk = (list: TreeNode[], prefix: string, depth: number) => {
+    for (const node of list) {
+      const key = `${prefix}/${node.record.id}`;
+      rows.push({ node, key, depth });
+      if (!collapsed.has(key)) walk(node.children, key, depth + 1);
+    }
+  };
+  walk(nodes, '', 0);
+  return rows;
+}
+
+/** Keys of the rows that have children (what "Collapse all" collapses). */
+export function parentRowKeys(nodes: TreeNode[], prefix = ''): string[] {
+  return nodes.flatMap((n) => {
+    const key = `${prefix}/${n.record.id}`;
+    return n.children.length ? [key, ...parentRowKeys(n.children, key)] : [];
+  });
+}
+
 /** Number of nodes in a forest (a shared child counts once per parent). */
 export function countNodes(nodes: TreeNode[]): number {
   return nodes.reduce((n, x) => n + 1 + countNodes(x.children), 0);

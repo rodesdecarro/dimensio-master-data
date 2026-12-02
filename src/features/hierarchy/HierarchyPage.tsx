@@ -1,17 +1,33 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RecordDialog, type DialogState } from '../maintenance/RecordDialog';
-import { ancestorsOf, buildHierarchy, countNodes, findCycles, flattenTree, hierarchyId, hierarchyOptions, type TreeNode } from '../../domain/hierarchy';
+import {
+  ancestorsOf,
+  buildHierarchy,
+  countNodes,
+  findCycles,
+  flattenTree,
+  hierarchyId,
+  hierarchyOptions,
+  parentRowKeys,
+  visibleRows,
+  type TreeNode,
+  type TreeRow,
+} from '../../domain/hierarchy';
 import { ConfigLink } from '../../components/ConfigLink';
 import { RichText } from '../../components/RichText';
 import { SearchSelect } from '../../components/SearchSelect';
 import type { Lookup } from '../../domain/dataIndex';
 import { compareRecords, plainText, recordName, renderListItemRich, renderRecord, renderRecordRich } from '../../domain/template';
 import { useStore } from '../../state/store';
+import { useVisibleRange } from './useVisibleRange';
+
+/** Height of one tree line in px. Rows have a fixed height so only the ones on screen are rendered. */
+const ROW_HEIGHT = 28;
 
 /**
  * The trees of one hierarchy, rebuilt only when the data or the selection (passed as ids) changes.
- * `fullTree` feeds the "Top node" picker. With a top node, `roots` is built again from it rather than cut out of the
+ * The whole tree feeds the "Top node" picker (`topOptions`). With a top node, `roots` is built again from it rather than cut out of the
  * whole tree, because loop markers depend on where the walk starts.
  * Children follow the list's "Order items by"; top-level records the dimension's "Order by".
  */
@@ -19,10 +35,15 @@ function useTrees(lookup: Lookup, dimId: string | undefined, hId: string | undef
   return useMemo(() => {
     const dim = dimId ? lookup.dimension(dimId) : undefined;
     const h = dim && hierarchyOptions(dim).find((o) => hierarchyId(o) === hId);
-    if (!dim || !h) return { fullTree: [], roots: [] };
+    if (!dim || !h) return { roots: [], topOptions: [] };
     const options = { orderFieldId: h.list.list?.sortBy, compareRoots: compareRecords(dim, lookup) };
     const fullTree = buildHierarchy(lookup.data, dim.id, h, options);
-    return { fullTree, roots: topId ? buildHierarchy(lookup.data, dim.id, h, { ...options, topId }) : fullTree };
+    // Top node picker: every node in tree order, indented by depth (also while searching, so matches keep their place)
+    const topOptions = flattenTree(fullTree).map(({ record, depth }) => {
+      const rich = renderRecordRich(dim, record, lookup);
+      return { id: record.id, label: plainText(rich), rich, depth };
+    });
+    return { roots: topId ? buildHierarchy(lookup.data, dim.id, h, { ...options, topId }) : fullTree, topOptions };
   }, [lookup, dimId, hId, topId]);
 }
 
@@ -65,18 +86,18 @@ export function HierarchyPage() {
   const found = topParam ? lookup.record(topParam) : undefined;
   const top = dim && found?.dimensionId === dim.id ? found : undefined;
 
-  const { fullTree, roots } = useTrees(lookup, dim?.id, h && hierarchyId(h), top?.id);
+  const { roots, topOptions } = useTrees(lookup, dim?.id, h && hierarchyId(h), top?.id);
   const path = top && dim && h ? ancestorsOf(data, dim.id, h, top.id) : [];
   const focus = (id: string | null) => {
     update({ top: id }, true); // changing the top node is a navigation step
     setCollapsed(new Set());
   };
 
-  const parentKeys = (nodes: TreeNode[], prefix = ''): string[] =>
-    nodes.flatMap((n) => {
-      const key = `${prefix}/${n.record.id}`;
-      return n.children.length ? [key, ...parentKeys(n.children, key)] : [];
-    });
+  const rows = useMemo(() => visibleRows(roots, collapsed), [roots, collapsed]);
+  const treeRef = useRef<HTMLDivElement>(null);
+  const { start, end } = useVisibleRange(treeRef, rows.length, ROW_HEIGHT);
+  const cycles = useMemo(() => findCycles(roots), [roots]);
+
   const toggle = (key: string) =>
     setCollapsed((s) => {
       const next = new Set(s);
@@ -98,65 +119,49 @@ export function HierarchyPage() {
 
   const label = (n: TreeNode) => (n.link ? renderListItemRich(h.list, n.link, lookup) : renderRecordRich(dim, n.record, lookup));
   const name = (id: string) => recordName(id, lookup);
-  const cycles = findCycles(roots);
   const loopsAllowed = !!h.field.reference?.allowCycles; // configured on the reference field: loops are valid data (graph)
 
-  const renderNodes = (nodes: TreeNode[], prefix = ''): ReactNode => (
-    <ul className="tree">
-      {nodes.map((n) => {
-        const key = `${prefix}/${n.record.id}`;
-        const open = !collapsed.has(key);
-        return (
-          <li key={key}>
-            <div className="tree-row">
-              {n.cycle ? (
-                <span className={loopsAllowed ? 'tree-leaf cycle allowed' : 'tree-leaf cycle'} aria-hidden>
-                  ↻
-                </span>
-              ) : n.children.length ? (
-                <button type="button" className="tree-toggle" onClick={() => toggle(key)} aria-expanded={open} title={open ? 'Collapse' : 'Expand'}>
-                  {open ? '▾' : '▸'}
-                </button>
-              ) : (
-                <span className="tree-leaf" />
-              )}
-              {(() => {
-                const l = label(n);
-                return (
-                  <button type="button" className="tree-label" title="Open details" onClick={() => setDialog({ mode: 'view', record: n.record })}>
-                    {plainText(l) ? <RichText value={l} /> : <em className="muted">(empty)</em>}
-                  </button>
-                );
-              })()}
-              {n.cycle &&
-                (loopsAllowed ? (
-                  <span className="repeat-badge" title={`Loop: ${n.cycle.map(name).join(' → ')}. Allowed by configuration; not expanded again.`}>
-                    repeats · not expanded
-                  </span>
-                ) : (
-                  <span className="cycle-badge" title={`Circular reference: ${n.cycle.map(name).join(' → ')}. Not expanded further.`}>
-                    circular reference
-                  </span>
-                ))}
-              {n.children.length > 0 && !open && <span className="muted small">({countNodes(n.children)})</span>}
-              {n.children.length > 0 && n.record.id !== top?.id && (
-                <button type="button" className="tree-focus link small" onClick={() => focus(n.record.id)} title="Show only this node and what's below it">
-                  Focus
-                </button>
-              )}
-            </div>
-            {open && n.children.length > 0 && renderNodes(n.children, key)}
-          </li>
-        );
-      })}
-    </ul>
-  );
-
-  // Top node picker: every node in tree order, indented by depth (also while searching, so matches keep their place)
-  const topOptions = flattenTree(fullTree).map(({ record, depth }) => {
-    const rich = renderRecordRich(dim, record, lookup);
-    return { id: record.id, label: plainText(rich), rich, depth };
-  });
+  const renderRow = ({ node: n, key, depth }: TreeRow) => {
+    const open = !collapsed.has(key);
+    const l = label(n);
+    return (
+      <div key={key} className="tree-row" style={{ height: ROW_HEIGHT }}>
+        {Array.from({ length: depth }, (_, i) => (
+          <span key={i} className="tree-guide" />
+        ))}
+        {n.cycle ? (
+          <span className={loopsAllowed ? 'tree-leaf cycle allowed' : 'tree-leaf cycle'} aria-hidden>
+            ↻
+          </span>
+        ) : n.children.length ? (
+          <button type="button" className="tree-toggle" onClick={() => toggle(key)} aria-expanded={open} title={open ? 'Collapse' : 'Expand'}>
+            {open ? '▾' : '▸'}
+          </button>
+        ) : (
+          <span className="tree-leaf" />
+        )}
+        <button type="button" className="tree-label" title="Open details" onClick={() => setDialog({ mode: 'view', record: n.record })}>
+          {plainText(l) ? <RichText value={l} /> : <em className="muted">(empty)</em>}
+        </button>
+        {n.cycle &&
+          (loopsAllowed ? (
+            <span className="repeat-badge" title={`Loop: ${n.cycle.map(name).join(' → ')}. Allowed by configuration; not expanded again.`}>
+              repeats · not expanded
+            </span>
+          ) : (
+            <span className="cycle-badge" title={`Circular reference: ${n.cycle.map(name).join(' → ')}. Not expanded further.`}>
+              circular reference
+            </span>
+          ))}
+        {n.children.length > 0 && !open && <span className="muted small">({countNodes(n.children)})</span>}
+        {n.children.length > 0 && n.record.id !== top?.id && (
+          <button type="button" className="tree-focus link small" onClick={() => focus(n.record.id)} title="Show only this node and what's below it">
+            Focus
+          </button>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="page">
@@ -165,7 +170,7 @@ export function HierarchyPage() {
           <h1>Hierarchy</h1>
           <div className="toolbar-actions">
             <button onClick={() => setCollapsed(new Set())}>Expand all</button>
-            <button onClick={() => setCollapsed(new Set(parentKeys(roots)))}>Collapse all</button>
+            <button onClick={() => setCollapsed(new Set(parentRowKeys(roots)))}>Collapse all</button>
           </div>
         </div>
 
@@ -241,7 +246,15 @@ export function HierarchyPage() {
           </div>
         )}
 
-        <section className="card tree-card">{roots.length ? renderNodes(roots) : <p className="muted">No {dim.label} records yet.</p>}</section>
+        <section className="card tree-card">
+          {roots.length ? (
+            <div ref={treeRef} className="tree" style={{ height: rows.length * ROW_HEIGHT, paddingTop: start * ROW_HEIGHT }}>
+              {rows.slice(start, end).map(renderRow)}
+            </div>
+          ) : (
+            <p className="muted">No {dim.label} records yet.</p>
+          )}
+        </section>
         <p className="muted small">
           {top
             ? `${countNodes(roots)} node(s) from ${renderRecord(dim, top, lookup)} down`

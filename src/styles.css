@@ -303,12 +303,11 @@ ol.history { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; fl
 .tree-row:hover .tree-focus, .tree-focus:focus { visibility: visible; }
 .hierarchy-config { padding-bottom: 0.55rem; }
 .hierarchy-controls .check { display: flex; align-items: center; gap: 0.35rem; padding-bottom: 0.45rem; }
-.tree-card { padding: 0.75rem 1rem; }
-ul.tree { list-style: none; margin: 0; padding: 0; }
-ul.tree ul.tree { margin-left: 0.6rem; padding-left: 0.9rem; border-left: 1px solid var(--border); }
-.tree-row { display: flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0; }
+.tree-card { padding: 0.75rem 1rem; overflow: hidden; }
+.tree-row { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.tree-guide { align-self: stretch; flex: none; width: 1.5rem; margin-right: -0.4rem; background: linear-gradient(var(--border), var(--border)) 0.6rem 0 / 1px 100% no-repeat; }
 .tree-toggle { border: none; box-shadow: none; background: none; padding: 0 0.2rem; width: 1.3rem; color: var(--muted); }
-button.tree-label { border: none; box-shadow: none; font-weight: 400; color: inherit; background: none; padding: 0.05rem 0.3rem; margin-left: -0.3rem; text-align: left; white-space: normal; border-radius: var(--radius); }
+button.tree-label { border: none; box-shadow: none; font-weight: 400; color: inherit; background: none; padding: 0.05rem 0.3rem; margin-left: -0.3rem; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; border-radius: var(--radius); }
 button.tree-label:hover { background: var(--primary-soft); text-decoration: underline; text-decoration-color: var(--border-strong); }
 .tree-leaf { width: 1.3rem; display: inline-flex; justify-content: center; }
 .tree-leaf::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--border-strong); }

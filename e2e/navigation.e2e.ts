@@ -8,6 +8,7 @@ test.beforeEach(async ({ page }) => {
 test('hierarchy: three Entity roots; focusing a node shows its subtree; a node opens its record', async ({ page }) => {
   await page.goto('/hierarchy?dim=dim_entity');
   const tree = page.locator('.tree-card');
+  await page.getByRole('button', { name: 'Collapse all' }).click(); // only rows on screen are rendered: bring the roots together
   for (const root of ['Total Company (Geo)', 'Total Company (Legal)', 'Total Company (Segment)']) await expect(tree.getByText(root)).toBeVisible();
 
   await page.goto('/hierarchy?dim=dim_entity&top=rec_ent_CC_FR01');
@@ -16,6 +17,18 @@ test('hierarchy: three Entity roots; focusing a node shows its subtree; a node o
 
   await tree.getByRole('button', { name: /Food France – Lyon Plant/ }).click();
   await expect(page.getByRole('dialog', { name: /Entity · Food France – Lyon Plant/ })).toBeVisible();
+});
+
+test('hierarchy: only the rows on screen are rendered, and scrolling brings in the others', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('/hierarchy?dim=dim_entity');
+  const tree = page.locator('.tree-card');
+  await expect(tree.getByText('Total Company (Geo)')).toBeVisible();
+  expect(await tree.locator('.tree-row').count()).toBeLessThan(60); // the demo tree has 160+ rows
+
+  await page.locator('.content').evaluate((c) => (c.scrollTop = c.scrollHeight));
+  await expect(tree.getByText('Total Company (Geo)')).toHaveCount(0);
+  await expect(tree.getByRole('button', { name: /Global Corporate/ })).toBeVisible();
 });
 
 test('medium window: data actions move into the ☰ menu', async ({ page }) => {
