@@ -54,6 +54,8 @@ export function SearchSelect({ id, options, value, onChange, disabled, invalid, 
 
   // The list is `position: fixed` so a scrolling container (e.g. a dialog body) can't cut it off.
   // Place it under the input, or above when there's more room there; follow the input on scroll/resize.
+  // Its width comes from CSS via --combo-width (the input's width): a list may be wider (Hierarchy pickers), and is
+  // then kept inside the window. A percentage width wouldn't work: for a fixed element it is relative to the window.
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => {
@@ -64,13 +66,15 @@ export function SearchSelect({ id, options, value, onChange, disabled, invalid, 
       const below = window.innerHeight - r.bottom - GAP;
       const above = r.top - GAP;
       const up = below < MAX_LIST_HEIGHT && above > below;
+      list.style.setProperty('--combo-width', `${r.width}px`);
       Object.assign(list.style, {
         left: `${r.left}px`,
-        width: `${r.width}px`,
         top: up ? '' : `${r.bottom + 2}px`,
         bottom: up ? `${window.innerHeight - r.top + 2}px` : '',
         maxHeight: `${Math.min(MAX_LIST_HEIGHT, up ? above : below)}px`,
       });
+      const overflow = list.getBoundingClientRect().right - (window.innerWidth - GAP);
+      if (overflow > 0) list.style.left = `${Math.max(GAP, r.left - overflow)}px`;
     };
     place();
     window.addEventListener('scroll', place, true);

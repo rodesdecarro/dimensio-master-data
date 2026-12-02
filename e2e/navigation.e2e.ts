@@ -99,3 +99,20 @@ test('a link from the Log opens the record in Maintenance', async ({ page }) => 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('hierarchy pickers: a list is as wide as its input, or wider for long names, but stays inside the window', async ({ page }) => {
+  await page.setViewportSize({ width: 500, height: 700 });
+  await page.goto('/hierarchy?dim=dim_entity');
+  const picker = (label: string) => page.locator('.hierarchy-controls label', { hasText: label }).locator('input');
+
+  await picker('Dimension').click();
+  const [input, list] = [await picker('Dimension').boundingBox(), await page.getByRole('listbox').boundingBox()];
+  expect(Math.abs(list!.width - input!.width)).toBeLessThan(2); // short names: the input's width, not the window's
+  await page.keyboard.press('Escape');
+
+  await picker('Top node').click(); // long, indented names: wider than the input, within the window
+  const top = await page.getByRole('listbox').boundingBox();
+  expect(top!.width).toBeGreaterThanOrEqual((await picker('Top node').boundingBox())!.width - 1);
+  expect(top!.x).toBeGreaterThanOrEqual(0);
+  expect(top!.x + top!.width).toBeLessThanOrEqual(500);
+});
