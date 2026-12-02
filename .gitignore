@@ -4,3 +4,4 @@ test-results
 playwright-report
 dimensions_test
 *.local
+.vscode
